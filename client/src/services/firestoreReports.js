@@ -5,7 +5,7 @@ import {
   getDocs,
   deleteDoc,
   query,
-  orderBy,
+  where,
   serverTimestamp,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../firebase';
@@ -35,7 +35,7 @@ function toIsoTimestamp(val) {
   return new Date().toISOString();
 }
 
-function buildReportDocument(project) {
+function buildReportDocument(project, user) {
   const memberScores = (project.analytics?.members || []).map((m) => ({
     id: m.id,
     name: m.name,
@@ -46,6 +46,9 @@ function buildReportDocument(project) {
   }));
 
   return stripUndefined({
+    userId: user.uid,
+    userEmail: user.email || '',
+    userName: user.displayName || user.email || 'User',
     projectId: project.id,
     projectName: project.projectName,
     courseCode: project.courseCode || 'Group Engineering Project',
@@ -64,21 +67,29 @@ function buildReportDocument(project) {
 
 /**
  * Automatically saves an analysis report, team member scores, and timestamps
- * to the Firestore `reports` collection.
+ * scoped to the signed-in user in the Firestore `reports` collection.
  */
-export async function saveAnalysisReportToFirestore(project) {
+export async function saveAnalysisReportToFirestore(project, user) {
   if (!project || !project.id) {
     return { saved: false, reason: 'Missing project data.' };
+  }
+  if (!user || !user.uid) {
+    return {
+      saved: false,
+      authRequired: true,
+      reason: 'Sign in to save this report to your Firestore history.',
+    };
   }
   if (!isFirebaseConfigured) {
     return { saved: false, reason: 'Firebase is not configured.' };
   }
 
   try {
-    const docRef = doc(db, REPORTS_COLLECTION, project.id);
-    const payload = buildReportDocument(project);
+    const docId = `${user.uid}_${project.id}`;
+    const docRef = doc(db, REPORTS_COLLECTION, docId);
+    const payload = buildReportDocument(project, user);
     await setDoc(docRef, payload, { merge: true });
-    return { saved: true, docId: project.id };
+    return { saved: true, docId };
   } catch (err) {
     return {
       saved: false,
@@ -88,51 +99,60 @@ export async function saveAnalysisReportToFirestore(project) {
 }
 
 /**
- * Loads all saved project analyses from the Firestore `reports` collection.
+ * Loads all saved project analyses belonging to the currently signed-in user.
  */
-export async function fetchSavedReportsFromFirestore() {
+export async function fetchSavedReportsFromFirestore(user) {
+  if (!user || !user.uid) {
+    return { reports: [], authRequired: true, error: '' };
+  }
   if (!isFirebaseConfigured) {
-    return { reports: [], error: 'Firebase is not configured.' };
+    return { reports: [], authRequired: false, error: 'Firebase is not configured.' };
   }
 
   try {
     const q = query(
       collection(db, REPORTS_COLLECTION),
-      orderBy('updatedAt', 'desc')
+      where('userId', '==', user.uid)
     );
     const snapshot = await getDocs(q);
-    const reports = snapshot.docs.map((snap) => {
-      const data = snap.data();
-      return {
-        docId: snap.id,
-        projectId: data.projectId || snap.id,
-        projectName: data.projectName || 'Untitled Project',
-        courseCode: data.courseCode || '',
-        repoUrl: data.repoUrl || '',
-        isSample: Boolean(data.isSample),
-        dataSourceMode: data.dataSourceMode || '',
-        teamSummary: data.teamSummary || {},
-        memberScores: data.memberScores || [],
-        reports: data.reports || [],
-        projectSnapshot: data.projectSnapshot || null,
-        createdAt: toIsoTimestamp(data.createdAt),
-        updatedAt: toIsoTimestamp(data.updatedAt || data.savedAt),
-      };
-    });
-    return { reports, error: '' };
+    const reports = snapshot.docs
+      .map((snap) => {
+        const data = snap.data();
+        return {
+          docId: snap.id,
+          userId: data.userId || user.uid,
+          userEmail: data.userEmail || '',
+          projectId: data.projectId || snap.id,
+          projectName: data.projectName || 'Untitled Project',
+          courseCode: data.courseCode || '',
+          repoUrl: data.repoUrl || '',
+          isSample: Boolean(data.isSample),
+          dataSourceMode: data.dataSourceMode || '',
+          teamSummary: data.teamSummary || {},
+          memberScores: data.memberScores || [],
+          reports: data.reports || [],
+          projectSnapshot: data.projectSnapshot || null,
+          createdAt: toIsoTimestamp(data.createdAt),
+          updatedAt: toIsoTimestamp(data.updatedAt || data.savedAt),
+        };
+      })
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+
+    return { reports, authRequired: false, error: '' };
   } catch (err) {
     return {
       reports: [],
+      authRequired: false,
       error: err.message || 'Could not load saved reports from Firestore.',
     };
   }
 }
 
 /**
- * Deletes a saved report document from Firestore `reports` collection.
+ * Deletes a user-owned saved report document from Firestore `reports` collection.
  */
-export async function deleteSavedReportFromFirestore(docId) {
-  if (!isFirebaseConfigured || !docId) return false;
+export async function deleteSavedReportFromFirestore(docId, user) {
+  if (!isFirebaseConfigured || !docId || !user?.uid) return false;
   try {
     await deleteDoc(doc(db, REPORTS_COLLECTION, docId));
     return true;
@@ -140,4 +160,3 @@ export async function deleteSavedReportFromFirestore(docId) {
     return false;
   }
 }
-

@@ -7,7 +7,19 @@ import {
   ChevronDown,
   GraduationCap,
   History,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
+
+function getUserInitials(user) {
+  const label = user?.displayName || user?.email || 'U';
+  return label
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+}
 
 export default function Navbar({
   view,
@@ -15,6 +27,9 @@ export default function Navbar({
   projects,
   activeProject,
   savedReportsCount = 0,
+  user,
+  onOpenAuth,
+  onSignOut,
   onSelectProject,
   onLoadSample,
   loadingSample,
@@ -133,6 +148,46 @@ export default function Navbar({
             )}
             Load Sample Data
           </button>
+
+          {/* Auth Controls */}
+          {user ? (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-1.5 pr-2">
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || user.email}
+                  className="h-7 w-7 rounded-lg object-cover"
+                />
+              ) : (
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-[11px] font-bold text-white">
+                  {getUserInitials(user)}
+                </div>
+              )}
+              <div className="hidden max-w-[140px] leading-tight sm:block">
+                <div className="truncate text-xs font-semibold text-slate-800">
+                  {user.displayName || 'Signed In'}
+                </div>
+                <div className="truncate text-[10px] text-slate-500">{user.email}</div>
+              </div>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+              >
+                <LogOut className="h-3 w-3" />
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-600"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              Sign In
+            </button>
+          )}
         </div>
       </div>
     </header>

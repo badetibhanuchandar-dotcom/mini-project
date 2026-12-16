@@ -10,17 +10,47 @@ import {
   Sparkles,
   AlertCircle,
   CheckCircle2,
+  LogIn,
+  Lock,
 } from 'lucide-react';
 
 export default function SavedReportsPanel({
+  user,
   savedReports = [],
   loading,
   error,
   activeProjectId,
+  onOpenAuth,
   onOpenReport,
   onRefresh,
   onDeleteReport,
 }) {
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
+            Sign In to View Your Saved Reports
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">
+            Saved Reports in Firestore are scoped to your Firebase account so only you can access and manage your evaluation history across devices.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+          >
+            <LogIn className="h-4 w-4" />
+            Sign In or Create Account
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -34,7 +64,7 @@ export default function SavedReportsPanel({
                 Saved Reports (Firestore History)
               </h1>
               <p className="text-xs text-slate-500">
-                Past group contribution analyses, member scores, and timestamps synced to Firestore collection <code className="font-mono text-indigo-600">reports</code>
+                Scoped to <span className="font-semibold text-slate-700">{user.email || user.displayName}</span> in Firestore collection <code className="font-mono text-indigo-600">reports</code>
               </p>
             </div>
           </div>
@@ -68,7 +98,7 @@ export default function SavedReportsPanel({
             No Saved Reports Yet
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-            Run an analysis from a GitHub Repository URL, uploaded logs, or the Sample Project Data button—each completed analysis is automatically saved to Firestore here.
+            Run an analysis from a GitHub Repository URL, uploaded logs, or the Sample Project Data button—each completed analysis is automatically saved under your account here.
           </p>
         </div>
       ) : (

@@ -3,6 +3,7 @@ client/dist/
 server/data/
 .env
 .env.local
+.env.*
 *.log
 .DS_Store
 Thumbs.db

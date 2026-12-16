@@ -17,7 +17,7 @@ import PeerNetworkPanel from './PeerNetworkPanel';
 import AiInsightsFeed from './AiInsightsFeed';
 import EvaluationReports from './EvaluationReports';
 
-export default function DashboardPage({ project, firestoreSync, onUpdateWeights, onSaveReport }) {
+export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUpdateWeights, onSaveReport }) {
   const { analytics, reports } = project;
   const { teamSummary, members, commitComparison, weeklyHeatmap, anomalies, peerNetwork, promptPayload, weights } =
     analytics;
@@ -89,6 +89,15 @@ export default function DashboardPage({ project, firestoreSync, onUpdateWeights,
                 <span className="inline-flex items-center gap-1 rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
                   Saving to Firestore...
                 </span>
+              )}
+              {firestoreSync?.status === 'auth-required' && (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                >
+                  Sign in to save to Firestore
+                </button>
               )}
               {firestoreSync?.status === 'error' && (
                 <span
