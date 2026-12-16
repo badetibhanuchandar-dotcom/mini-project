@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Sparkles,
   RefreshCw,
+  CheckCircle2,
 } from 'lucide-react';
 import ScorecardsGrid from './ScorecardsGrid';
 import CommitQualityChart from './CommitQualityChart';
@@ -16,7 +17,7 @@ import PeerNetworkPanel from './PeerNetworkPanel';
 import AiInsightsFeed from './AiInsightsFeed';
 import EvaluationReports from './EvaluationReports';
 
-export default function DashboardPage({ project, onUpdateWeights, onSaveReport }) {
+export default function DashboardPage({ project, firestoreSync, onUpdateWeights, onSaveReport }) {
   const { analytics, reports } = project;
   const { teamSummary, members, commitComparison, weeklyHeatmap, anomalies, peerNetwork, promptPayload, weights } =
     analytics;
@@ -78,6 +79,25 @@ export default function DashboardPage({ project, onUpdateWeights, onSaveReport }
               <span className="text-xs text-slate-400">
                 Analyzed {new Date(project.updatedAt).toLocaleString()}
               </span>
+              {firestoreSync?.status === 'saved' && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Synced to Firestore
+                </span>
+              )}
+              {firestoreSync?.status === 'saving' && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  Saving to Firestore...
+                </span>
+              )}
+              {firestoreSync?.status === 'error' && (
+                <span
+                  title={firestoreSync.message}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                >
+                  Firestore Notice: {firestoreSync.message}
+                </span>
+              )}
             </div>
             {project.dataSources?.githubWarning && (
               <p className="mt-1.5 text-xs text-amber-700">

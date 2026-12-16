@@ -6,6 +6,7 @@ import {
   Database,
   ChevronDown,
   GraduationCap,
+  History,
 } from 'lucide-react';
 
 export default function Navbar({
@@ -13,6 +14,7 @@ export default function Navbar({
   setView,
   projects,
   activeProject,
+  savedReportsCount = 0,
   onSelectProject,
   onLoadSample,
   loadingSample,
@@ -94,6 +96,27 @@ export default function Navbar({
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
               Analytics Dashboard
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('reports')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                view === 'reports'
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              Saved Reports
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  view === 'reports'
+                    ? 'bg-indigo-100 text-indigo-700'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {savedReportsCount}
+              </span>
             </button>
           </div>
 
