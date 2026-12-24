@@ -42,12 +42,12 @@ export default function AiInsightsFeed({ anomalies = [], promptPayload }) {
   const safeAnomalies = Array.isArray(anomalies) ? anomalies : [];
 
   return (
-    <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="interactive-card flex h-full flex-col rounded-xl border border-blue-100 bg-white p-5 shadow-sm">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-600" />
-            <h3 className="text-base font-bold text-slate-900">
+            <Sparkles className="h-4 w-4 text-blue-700" />
+            <h3 className="text-base font-bold text-[#0b1f3a]">
               AI Insights & Anomaly Feed
             </h3>
           </div>

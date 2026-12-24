@@ -25,12 +25,12 @@ export default function PeerNetworkPanel({ network }) {
   const maxEdgeWeight = Math.max(...edges.map((e) => e.weight), 1);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="interactive-card rounded-xl border border-blue-100 bg-white p-5 shadow-sm">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <Network className="h-4 w-4 text-indigo-600" />
-            <h3 className="text-base font-bold text-slate-900">
+            <Network className="h-4 w-4 text-blue-700" />
+            <h3 className="text-base font-bold text-[#0b1f3a]">
               Peer-Interaction Network Summary
             </h3>
           </div>
@@ -53,7 +53,7 @@ export default function PeerNetworkPanel({ network }) {
           ) : (
             <svg
               viewBox={`0 0 ${width} ${height}`}
-              className="h-60 w-full max-w-[380px]"
+              className="aspect-[360/250] h-auto w-full max-w-[380px]"
               aria-label="Peer interaction network graph"
             >
             {/* Edges */}

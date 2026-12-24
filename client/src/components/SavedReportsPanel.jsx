@@ -55,19 +55,19 @@ export default function SavedReportsPanel({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+      <div className="interactive-card-dark mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-900/60 bg-gradient-to-br from-[#071429] via-[#0d2347] to-[#14376d] p-6 text-white shadow-xl">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-sky-300 ring-1 ring-white/20">
               <History className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-xl font-bold tracking-tight text-white">
                 Saved Groups & Reports (Cloud Firestore)
               </h1>
-              <p className="text-xs text-slate-500">
-                Synced for <span className="font-semibold text-slate-700">{user.email || user.displayName}</span> across <code className="font-mono text-indigo-600">groups</code> & <code className="font-mono text-indigo-600">reports</code>
+              <p className="text-xs text-blue-100/80">
+                Synced for <span className="font-semibold text-white">{user.email || user.displayName}</span> across <code className="font-mono text-sky-300">groups</code> & <code className="font-mono text-sky-300">reports</code>
               </p>
             </div>
           </div>
@@ -77,9 +77,9 @@ export default function SavedReportsPanel({
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#0a192f] shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-50 active:scale-95 disabled:opacity-60"
         >
-          <RefreshCw className={`h-3.5 w-3.5 text-indigo-600 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-3.5 w-3.5 text-blue-700 ${loading ? 'animate-spin' : ''}`} />
           {loading ? 'Loading from Firestore...' : 'Refresh from Firestore'}
         </button>
       </div>
@@ -120,8 +120,8 @@ export default function SavedReportsPanel({
             return (
               <div
                 key={item.docId}
-                className={`rounded-xl border bg-white p-5 shadow-sm transition hover:shadow-md ${
-                  isActive ? 'border-indigo-500 ring-2 ring-indigo-500/15' : 'border-slate-200'
+                className={`interactive-card rounded-xl border bg-white p-5 shadow-sm ${
+                  isActive ? 'border-blue-600 ring-2 ring-blue-600/15' : 'border-blue-100'
                 }`}
               >
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">

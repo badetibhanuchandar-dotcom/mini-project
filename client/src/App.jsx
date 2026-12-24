@@ -18,7 +18,7 @@ import {
   fetchSavedReportByIdFromFirestore,
   deleteSavedReportFromFirestore,
 } from './services/firestoreReports';
-import Navbar from './components/Navbar';
+import Navbar, { BottomNavBar } from './components/Navbar';
 import SetupPage from './components/SetupPage';
 import DashboardPage from './components/DashboardPage';
 import SavedReportsPanel from './components/SavedReportsPanel';
@@ -278,14 +278,23 @@ export default function App() {
 
   const onboardingRequired = !isProfileComplete(userProfile);
 
+  function handlePointerMove(e) {
+    const card = e.target?.closest?.('.interactive-card, .interactive-card-dark');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+    card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div
+      onPointerMove={handlePointerMove}
+      className="min-h-screen overflow-x-hidden bg-[#f4f7fb] text-[#0b1f3a]"
+    >
       <Navbar
-        view={onboardingRequired ? 'profile' : view}
         setView={setView}
         projects={savedReports}
         activeProject={activeProject}
-        savedReportsCount={savedReports.length}
         user={user}
         userProfile={userProfile}
         onboardingRequired={onboardingRequired}
@@ -302,7 +311,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="pb-16">
+      <main className="pb-24 sm:pb-28">
         {onboardingRequired ? (
           <ProfileSetup
             user={user}
@@ -353,6 +362,13 @@ export default function App() {
           />
         )}
       </main>
+
+      <BottomNavBar
+        view={onboardingRequired ? 'profile' : view}
+        setView={setView}
+        savedReportsCount={savedReports.length}
+        onboardingRequired={onboardingRequired}
+      />
 
       <AuthModal
         isOpen={authModalOpen}
