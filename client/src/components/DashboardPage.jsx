@@ -27,6 +27,14 @@ const DEFAULT_WEIGHTS = {
   communication: 20,
 };
 
+const DASHBOARD_SECTIONS = [
+  { id: 'section-overview', label: 'Overview' },
+  { id: 'section-scorecards', label: 'Scorecards' },
+  { id: 'section-charts', label: 'Commits & Heatmap' },
+  { id: 'section-network', label: 'Network & AI' },
+  { id: 'evaluation-reports-section', label: 'Reports' },
+];
+
 export default function DashboardPage({
   project,
   firestoreSync,
@@ -54,6 +62,7 @@ export default function DashboardPage({
   const [showWeightPanel, setShowWeightPanel] = useState(false);
   const [draftWeights, setDraftWeights] = useState(weights);
   const [recalculating, setRecalculating] = useState(false);
+  const [activeSection, setActiveSection] = useState('section-overview');
 
   useEffect(() => {
     setDraftWeights(weights);
@@ -62,17 +71,38 @@ export default function DashboardPage({
     }
   }, [project?.id, weights, members]);
 
+  useEffect(() => {
+    if (!project) return;
+    const elements = DASHBOARD_SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean);
+    if (elements.length === 0 || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-20% 0px -60% 0px', threshold: 0.05 }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [project?.id]);
+
   if (!project) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-            <BarChart3 className="h-6 w-6" />
+      <div className="w-full px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
+        <div className="interactive-card-dark mx-auto max-w-4xl rounded-2xl border border-blue-900/60 bg-gradient-to-br from-[#071429] via-[#0d2347] to-[#14376d] p-8 text-center text-white shadow-xl sm:p-12">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-sky-300 ring-1 ring-white/20">
+            <BarChart3 className="h-7 w-7" />
           </div>
-          <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-white sm:text-2xl">
             No Contribution Data Yet
           </h1>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-500">
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-blue-100/80">
             No contribution data yet. Connect your GitHub account to start tracking, or link a repository in Project Setup.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -80,7 +110,7 @@ export default function DashboardPage({
               <button
                 type="button"
                 onClick={onGoToProfile}
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-white/20 active:scale-95"
               >
                 <Github className="h-4 w-4" />
                 Connect GitHub Account
@@ -90,9 +120,9 @@ export default function DashboardPage({
               <button
                 type="button"
                 onClick={onGoToSetup}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-[#0a192f] shadow-md transition hover:-translate-y-0.5 hover:bg-blue-50 active:scale-95"
               >
-                <FolderPlus className="h-4 w-4" />
+                <FolderPlus className="h-4 w-4 text-blue-700" />
                 Link Repository & Analyze
               </button>
             )}
@@ -100,9 +130,9 @@ export default function DashboardPage({
               <button
                 type="button"
                 onClick={onGoToReports}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/20 active:scale-95"
               >
-                <History className="h-4 w-4 text-indigo-600" />
+                <History className="h-4 w-4 text-sky-300" />
                 Open Saved Reports ({savedReportsCount})
               </button>
             )}
@@ -112,10 +142,15 @@ export default function DashboardPage({
     );
   }
 
+  function scrollToSection(sectionId) {
+    setActiveSection(sectionId);
+    const el = document.getElementById(sectionId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function handleSelectScorecard(memberId) {
     setSelectedMemberId(memberId);
-    const el = document.getElementById('evaluation-reports-section');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToSection('evaluation-reports-section');
   }
 
   async function handleApplyWeights(e) {
@@ -130,9 +165,32 @@ export default function DashboardPage({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-7 sm:px-6 lg:px-8">
+    <div className="w-full space-y-6 px-4 py-5 sm:space-y-8 sm:px-6 sm:py-7 lg:px-10">
+      {/* Smooth-Scroll Section Bar */}
+      <div className="no-print sticky top-[61px] z-20 -mx-1 overflow-x-auto px-1 py-1 sm:top-[65px]">
+        <div className="inline-flex min-w-full items-center gap-1 rounded-xl border border-blue-200/80 bg-white/95 p-1 shadow-md shadow-blue-950/5 backdrop-blur-md sm:min-w-0">
+          {DASHBOARD_SECTIONS.map((sec) => {
+            const isActive = activeSection === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => scrollToSection(sec.id)}
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-95 ${
+                  isActive
+                    ? 'bg-[#0a192f] text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-blue-50 hover:text-[#0a192f]'
+                }`}
+              >
+                {sec.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Workspace Header & KPI Strip */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div id="section-overview" className="interactive-card scroll-mt-32 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 md:flex-row md:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -271,26 +329,26 @@ export default function DashboardPage({
         )}
 
         {/* Top KPI Strip */}
-        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+          <div className="interactive-card-dark rounded-xl border border-blue-900/60 bg-gradient-to-br from-[#071429] to-[#0f2954] p-4 text-white shadow-md">
+            <div className="flex items-center justify-between text-xs font-medium text-blue-200">
               <span>Team Avg Contribution</span>
-              <Sparkles className="h-4 w-4 text-indigo-600" />
+              <Sparkles className="h-4 w-4 text-sky-300" />
             </div>
-            <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
+            <div className="mt-1.5 text-2xl font-extrabold text-white">
               {Number.isFinite(teamSummary.teamAvgIndex) ? `${teamSummary.teamAvgIndex}%` : '0%'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 text-[11px] text-blue-200/75">
               Across {teamSummary.memberCount ?? members.length} evaluated members
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+          <div className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>Meaningful Commit Rate</span>
-              <GitCommitHorizontal className="h-4 w-4 text-indigo-600" />
+              <GitCommitHorizontal className="h-4 w-4 text-blue-700" />
             </div>
-            <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
+            <div className="mt-1.5 text-2xl font-extrabold text-[#0b1f3a]">
               {Number.isFinite(teamSummary.meaningfulCommitRate) ? `${teamSummary.meaningfulCommitRate}%` : '0%'}
             </div>
             <div className="mt-0.5 text-[11px] text-slate-500">
@@ -298,12 +356,12 @@ export default function DashboardPage({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+          <div className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>PRs & Chat Signals</span>
               <GitPullRequest className="h-4 w-4 text-emerald-600" />
             </div>
-            <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
+            <div className="mt-1.5 text-2xl font-extrabold text-[#0b1f3a]">
               {teamSummary.totalPullRequests ?? 0} PRs
             </div>
             <div className="mt-0.5 text-[11px] text-slate-500">
@@ -311,7 +369,7 @@ export default function DashboardPage({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+          <div className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>At-Risk Flags</span>
               <AlertTriangle
@@ -322,7 +380,7 @@ export default function DashboardPage({
             </div>
             <div
               className={`mt-1.5 text-2xl font-extrabold ${
-                (teamSummary.atRiskCount ?? 0) > 0 ? 'text-rose-600' : 'text-slate-900'
+                (teamSummary.atRiskCount ?? 0) > 0 ? 'text-rose-600' : 'text-[#0b1f3a]'
               }`}
             >
               {teamSummary.atRiskCount ?? 0}
@@ -335,40 +393,44 @@ export default function DashboardPage({
       </div>
 
       {/* Individual Contribution Scorecards */}
-      <ScorecardsGrid
-        members={members}
-        selectedMemberId={selectedMemberId}
-        onSelectMember={handleSelectScorecard}
-      />
+      <div id="section-scorecards" className="scroll-mt-32">
+        <ScorecardsGrid
+          members={members}
+          selectedMemberId={selectedMemberId}
+          onSelectMember={handleSelectScorecard}
+        />
+      </div>
 
       {/* Row 2: Stacked Bar Chart + Timeline Activity Heatmap */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+      <div id="section-charts" className="scroll-mt-32 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-6">
           <CommitQualityChart data={commitComparison} />
         </div>
-        <div className="lg:col-span-6">
+        <div className="min-w-0 lg:col-span-6">
           <ActivityHeatmap heatmap={weeklyHeatmap} />
         </div>
       </div>
 
       {/* Row 3: Peer-Interaction Network + AI Insights & Anomaly Feed */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+      <div id="section-network" className="scroll-mt-32 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-6">
           <PeerNetworkPanel network={peerNetwork} />
         </div>
-        <div className="lg:col-span-6">
+        <div className="min-w-0 lg:col-span-6">
           <AiInsightsFeed anomalies={anomalies} promptPayload={promptPayload} />
         </div>
       </div>
 
       {/* Row 4: Editable Peer-Evaluation Reports */}
-      <EvaluationReports
-        projectName={project.projectName}
-        reports={reports}
-        selectedMemberId={selectedMemberId}
-        onSelectMember={setSelectedMemberId}
-        onSaveReport={onSaveReport}
-      />
+      <div className="scroll-mt-32">
+        <EvaluationReports
+          projectName={project.projectName}
+          reports={reports}
+          selectedMemberId={selectedMemberId}
+          onSelectMember={setSelectedMemberId}
+          onSaveReport={onSaveReport}
+        />
+      </div>
     </div>
   );
 }

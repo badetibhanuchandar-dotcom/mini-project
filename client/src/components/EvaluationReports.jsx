@@ -133,13 +133,13 @@ export default function EvaluationReports({
   return (
     <section
       id="evaluation-reports-section"
-      className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+      className="interactive-card rounded-xl border border-blue-100 bg-white p-6 shadow-sm"
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <FileEdit className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-lg font-bold text-slate-900">
+            <FileEdit className="h-5 w-5 text-blue-700" />
+            <h2 className="text-lg font-bold text-[#0b1f3a]">
               Objective Peer-Evaluation Reports (Editable)
             </h2>
           </div>

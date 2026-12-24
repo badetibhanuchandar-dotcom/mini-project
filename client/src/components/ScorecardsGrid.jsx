@@ -98,12 +98,12 @@ export default function ScorecardsGrid({ members = [], selectedMemberId, onSelec
                     onSelectMember(m.id);
                   }
                 }}
-                className={`group cursor-pointer rounded-xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+                className={`interactive-card group cursor-pointer rounded-xl border bg-white p-5 shadow-sm ${
                   isSelected
-                    ? 'border-indigo-500 ring-2 ring-indigo-500/20'
+                    ? 'border-blue-600 ring-2 ring-blue-600/20'
                     : isAtRisk
                     ? 'border-rose-200'
-                    : 'border-slate-200'
+                    : 'border-blue-100'
                 }`}
               >
                 {/* Card Header */}

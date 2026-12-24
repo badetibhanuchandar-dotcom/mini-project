@@ -102,18 +102,20 @@ export default function SetupPage({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Workspace Header */}
-      <div className="mb-8 overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/40 to-slate-50 p-6 shadow-sm sm:p-8">
-        <div className="max-w-3xl">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-            <Sparkles className="h-3.5 w-3.5" />
+    <div className="w-full px-4 py-5 sm:px-6 sm:py-7 lg:px-10">
+      {/* Dark Blue Hero Header */}
+      <div className="interactive-card-dark mb-6 rounded-2xl border border-blue-900/60 bg-gradient-to-br from-[#071429] via-[#0d2347] to-[#14376d] p-5 text-white shadow-xl shadow-blue-950/15 sm:mb-7 sm:p-8">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-blue-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-sky-400/10 blur-3xl" />
+        <div className="relative max-w-4xl">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-200">
+            <Sparkles className="h-3.5 w-3.5 text-sky-300" />
             Project Setup & Live Repository Analysis
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
             Connect Your GitHub Repository & Team Logs
           </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+          <p className="mt-2.5 text-sm leading-relaxed text-blue-100/80">
             Enter a GitHub repository URL (with an optional access token for private repositories) and upload your team’s chat or document logs to compute real contribution metrics and save reports to Cloud Firestore.
           </p>
         </div>
@@ -135,17 +137,17 @@ export default function SetupPage({
 
       {/* Workspace Setup Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
           {/* Left Column: Repo + Team Roster */}
-          <div className="space-y-6 lg:col-span-6">
+          <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-6">
             {/* Project & Repo Card */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm sm:p-6">
               <div className="mb-4 flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0d2347] text-white shadow-sm">
                   <GitBranch className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-[#0b1f3a]">
                     1. GitHub Repository & Workspace
                   </h2>
                   <p className="text-xs text-slate-500">
@@ -257,14 +259,14 @@ export default function SetupPage({
             </section>
 
             {/* Team Roster Card */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0d2347] text-white shadow-sm">
                     <Users className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900">
+                    <h2 className="text-base font-semibold text-[#0b1f3a]">
                       2. Team Members <span className="text-xs font-normal text-slate-500">(Optional)</span>
                     </h2>
                     <p className="text-xs text-slate-500">
@@ -366,16 +368,16 @@ export default function SetupPage({
           </div>
 
           {/* Right Column: Chat Logs + Doc Revisions + Optional Offline Commits */}
-          <div className="space-y-6 lg:col-span-6">
+          <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-6">
             {/* Chat Logs Card */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0d2347] text-white shadow-sm">
                     <MessageSquare className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900">
+                    <h2 className="text-base font-semibold text-[#0b1f3a]">
                       3. Team Chat Logs <span className="text-xs font-normal text-slate-500">(Optional CSV / JSON)</span>
                     </h2>
                     <p className="text-xs text-slate-500">
@@ -405,14 +407,14 @@ export default function SetupPage({
             </section>
 
             {/* Doc Revisions Card */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0d2347] text-white shadow-sm">
                     <FileText className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900">
+                    <h2 className="text-base font-semibold text-[#0b1f3a]">
                       4. Document Revision Summaries <span className="text-xs font-normal text-slate-500">(Optional)</span>
                     </h2>
                     <p className="text-xs text-slate-500">
@@ -444,7 +446,7 @@ export default function SetupPage({
             </section>
 
             {/* Optional Custom Commits Override */}
-            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <section className="interactive-card rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
               <button
                 type="button"
                 onClick={() => setShowCommitsBox((v) => !v)}
@@ -491,16 +493,16 @@ export default function SetupPage({
         </div>
 
         {/* Submit Bar */}
-        <div className="flex flex-col items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-6 py-4 shadow-sm sm:flex-row">
-          <div className="text-xs text-slate-500">
+        <div className="interactive-card-dark flex flex-col items-center justify-between gap-4 rounded-xl border border-blue-900/50 bg-[#0a192f] px-6 py-4 text-white shadow-lg shadow-blue-950/15 sm:flex-row">
+          <div className="text-xs text-blue-100/80">
             All metrics, charts, and reports are computed solely from real GitHub repository data or your uploaded logs.
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60 sm:w-auto"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#0a192f] shadow-md transition hover:-translate-y-0.5 hover:bg-blue-50 active:scale-95 disabled:opacity-60 sm:w-auto"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-4 w-4 text-blue-700" />
             {submitting ? 'Fetching & Analyzing Project...' : 'Analyze Project Contributions'}
           </button>
         </div>

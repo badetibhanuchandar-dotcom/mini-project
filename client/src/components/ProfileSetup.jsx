@@ -177,9 +177,9 @@ export default function ProfileSetup({
   const connectedUsername = githubMeta?.username || githubUsername;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
       {/* Header Banner */}
-      <div className="mb-6 overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 p-6 text-white shadow-sm sm:p-7">
+      <div className="interactive-card-dark mb-6 rounded-2xl border border-blue-900/60 bg-gradient-to-br from-[#071429] via-[#0d2347] to-[#14376d] p-6 text-white shadow-xl sm:p-7">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3 py-1 text-xs font-semibold text-indigo-200">
@@ -225,7 +225,7 @@ export default function ProfileSetup({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: GitHub Connection Card */}
         <section className="lg:col-span-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="interactive-card rounded-xl border border-blue-100 bg-white p-6 shadow-sm">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
@@ -373,7 +373,7 @@ export default function ProfileSetup({
         <section className="lg:col-span-7">
           <form
             onSubmit={handleSubmit}
-            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+            className="interactive-card rounded-xl border border-blue-100 bg-white p-6 shadow-sm"
           >
             <h2 className="mb-4 text-base font-bold text-slate-900">
               Student / Team Member Details
