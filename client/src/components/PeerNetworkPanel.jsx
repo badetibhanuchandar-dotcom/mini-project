@@ -46,11 +46,16 @@ export default function PeerNetworkPanel({ network }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-center">
         {/* Interactive SVG Graph */}
         <div className="flex items-center justify-center rounded-xl border border-slate-100 bg-slate-50/70 p-2 lg:col-span-6">
-          <svg
-            viewBox={`0 0 ${width} ${height}`}
-            className="h-60 w-full max-w-[380px]"
-            aria-label="Peer interaction network graph"
-          >
+          {positionedNodes.length === 0 ? (
+            <div className="flex h-60 w-full items-center justify-center px-4 text-center text-xs text-slate-500">
+              No team members added yet.
+            </div>
+          ) : (
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              className="h-60 w-full max-w-[380px]"
+              aria-label="Peer interaction network graph"
+            >
             {/* Edges */}
             {edges.map((edge) => {
               const s = nodeById[edge.source];
@@ -117,7 +122,8 @@ export default function PeerNetworkPanel({ network }) {
                 </g>
               );
             })}
-          </svg>
+            </svg>
+          )}
         </div>
 
         {/* Metrics & Top Interaction Pairs */}
@@ -131,7 +137,7 @@ export default function PeerNetworkPanel({ network }) {
                 {summary.totalInteractions ?? 0}
               </div>
               <div className="text-[11px] text-slate-500">
-                {summary.activePairs}/{summary.maxPossiblePairs} active pairs
+                {summary.activePairs ?? 0}/{summary.maxPossiblePairs ?? 0} active pairs
               </div>
             </div>
             <div className="rounded-lg border border-slate-200/80 bg-slate-50 p-3">

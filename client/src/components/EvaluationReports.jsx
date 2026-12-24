@@ -42,7 +42,22 @@ export default function EvaluationReports({
     }
   }, [activeReport?.memberId, activeReport?.updatedAt]);
 
-  if (!draft) return null;
+  if (!draft) {
+    return (
+      <section
+        id="evaluation-reports-section"
+        className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm"
+      >
+        <FileEdit className="mx-auto h-6 w-6 text-slate-400" />
+        <h2 className="mt-2 text-base font-bold text-slate-900">
+          Objective Peer-Evaluation Reports
+        </h2>
+        <p className="mt-1 text-xs text-slate-500">
+          No evaluation reports generated yet. Analyze a repository with team members to draft reports.
+        </p>
+      </section>
+    );
+  }
 
   function updateListItem(field, index, value) {
     setDraft((prev) => ({
@@ -105,11 +120,12 @@ export default function EvaluationReports({
       ]),
     ];
 
+    const safeProjectName = projectName || 'project';
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-evaluations.md`;
+    a.download = `${safeProjectName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-evaluations.md`;
     a.click();
     URL.revokeObjectURL(url);
   }

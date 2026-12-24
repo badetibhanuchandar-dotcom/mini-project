@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   setDoc,
+  getDoc,
   getDocs,
   deleteDoc,
   query,
@@ -10,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../firebase';
 
+const GROUPS_COLLECTION = 'groups';
 const REPORTS_COLLECTION = 'reports';
 
 function stripUndefined(value) {
@@ -35,6 +37,39 @@ function toIsoTimestamp(val) {
   return new Date().toISOString();
 }
 
+function buildGroupDocument(project, user) {
+  const members = (project.analytics?.members || []).map((m) => ({
+    id: m.id,
+    name: m.name,
+    handle: m.handle,
+    email: m.email || '',
+    weightedIndex: m.weightedIndex,
+    roleBadge: m.roleBadge?.label || 'Contributor',
+    breakdown: m.breakdown,
+    commitStats: m.commitStats,
+    prStats: m.prStats,
+    docStats: m.docStats,
+    chatStats: m.chatStats,
+    weeksActive: m.weeksActive,
+  }));
+
+  return stripUndefined({
+    userId: user.uid,
+    userEmail: user.email || '',
+    groupId: project.id,
+    groupName: project.projectName,
+    courseCode: project.courseCode || 'Group Engineering Project',
+    repoUrl: project.repoInfo?.normalizedUrl || '',
+    weights: project.analytics?.weights || {},
+    teamSummary: project.analytics?.teamSummary || {},
+    members,
+    memberCount: members.length,
+    createdAt: project.createdAt || new Date().toISOString(),
+    updatedAt: project.updatedAt || new Date().toISOString(),
+    savedAt: serverTimestamp(),
+  });
+}
+
 function buildReportDocument(project, user) {
   const memberScores = (project.analytics?.members || []).map((m) => ({
     id: m.id,
@@ -53,8 +88,7 @@ function buildReportDocument(project, user) {
     projectName: project.projectName,
     courseCode: project.courseCode || 'Group Engineering Project',
     repoUrl: project.repoInfo?.normalizedUrl || '',
-    isSample: Boolean(project.isSample),
-    dataSourceMode: project.dataSources?.mode || 'log-derived',
+    dataSourceMode: project.dataSources?.mode || 'logs-only',
     teamSummary: project.analytics?.teamSummary || {},
     memberScores,
     reports: project.reports || [],
@@ -66,70 +100,88 @@ function buildReportDocument(project, user) {
 }
 
 /**
- * Automatically saves an analysis report, team member scores, and timestamps
- * scoped to the signed-in user in the Firestore `reports` collection.
+ * Saves group metadata, members, contribution metrics, and full evaluation report
+ * to Cloud Firestore (`groups` and `reports` collections), scoped to the signed-in user.
  */
 export async function saveAnalysisReportToFirestore(project, user) {
   if (!project || !project.id) {
     return { saved: false, reason: 'Missing project data.' };
   }
+  if (!isFirebaseConfigured || !db) {
+    return {
+      saved: false,
+      reason: 'Firebase environment variables are not configured.',
+    };
+  }
   if (!user || !user.uid) {
     return {
       saved: false,
       authRequired: true,
-      reason: 'Sign in to save this report to your Firestore history.',
+      reason: 'Sign in to save groups and contribution reports to Cloud Firestore.',
     };
-  }
-  if (!isFirebaseConfigured) {
-    return { saved: false, reason: 'Firebase is not configured.' };
   }
 
   try {
     const docId = `${user.uid}_${project.id}`;
-    const docRef = doc(db, REPORTS_COLLECTION, docId);
-    const payload = buildReportDocument(project, user);
-    await setDoc(docRef, payload, { merge: true });
+    const groupPayload = buildGroupDocument(project, user);
+    const reportPayload = buildReportDocument(project, user);
+
+    await Promise.all([
+      setDoc(doc(db, GROUPS_COLLECTION, docId), groupPayload, { merge: true }),
+      setDoc(doc(db, REPORTS_COLLECTION, docId), reportPayload, { merge: true }),
+    ]);
+
     return { saved: true, docId };
   } catch (err) {
     return {
       saved: false,
-      reason: err.message || 'Failed to save report to Firestore.',
+      reason: err?.message || 'Failed to save data to Cloud Firestore.',
     };
   }
 }
 
 /**
- * Loads all saved project analyses belonging to the currently signed-in user.
+ * Fetches all saved groups, members, and contribution reports belonging to the active user
+ * from Cloud Firestore.
  */
 export async function fetchSavedReportsFromFirestore(user) {
+  if (!isFirebaseConfigured || !db) {
+    return {
+      reports: [],
+      authRequired: false,
+      error: 'Firebase environment variables are missing. Add VITE_FIREBASE_* variables.',
+    };
+  }
   if (!user || !user.uid) {
     return { reports: [], authRequired: true, error: '' };
   }
-  if (!isFirebaseConfigured) {
-    return { reports: [], authRequired: false, error: 'Firebase is not configured.' };
-  }
 
   try {
-    const q = query(
-      collection(db, REPORTS_COLLECTION),
-      where('userId', '==', user.uid)
-    );
-    const snapshot = await getDocs(q);
-    const reports = snapshot.docs
+    const [reportsSnap, groupsSnap] = await Promise.all([
+      getDocs(query(collection(db, REPORTS_COLLECTION), where('userId', '==', user.uid))),
+      getDocs(query(collection(db, GROUPS_COLLECTION), where('userId', '==', user.uid))),
+    ]);
+
+    const groupsById = new Map();
+    groupsSnap.docs.forEach((snap) => {
+      groupsById.set(snap.id, snap.data());
+    });
+
+    const reports = reportsSnap.docs
       .map((snap) => {
         const data = snap.data();
+        const groupData = groupsById.get(snap.id);
         return {
           docId: snap.id,
           userId: data.userId || user.uid,
           userEmail: data.userEmail || '',
           projectId: data.projectId || snap.id,
-          projectName: data.projectName || 'Untitled Project',
-          courseCode: data.courseCode || '',
-          repoUrl: data.repoUrl || '',
-          isSample: Boolean(data.isSample),
+          projectName: data.projectName || groupData?.groupName || 'Untitled Project',
+          courseCode: data.courseCode || groupData?.courseCode || '',
+          repoUrl: data.repoUrl || groupData?.repoUrl || '',
           dataSourceMode: data.dataSourceMode || '',
-          teamSummary: data.teamSummary || {},
-          memberScores: data.memberScores || [],
+          teamSummary: data.teamSummary || groupData?.teamSummary || {},
+          memberScores: data.memberScores || groupData?.members || [],
           reports: data.reports || [],
           projectSnapshot: data.projectSnapshot || null,
           createdAt: toIsoTimestamp(data.createdAt),
@@ -143,20 +195,51 @@ export async function fetchSavedReportsFromFirestore(user) {
     return {
       reports: [],
       authRequired: false,
-      error: err.message || 'Could not load saved reports from Firestore.',
+      error: err?.message || 'Could not load saved groups & reports from Cloud Firestore.',
     };
   }
 }
 
 /**
- * Deletes a user-owned saved report document from Firestore `reports` collection.
+ * Fetches a single saved group/report snapshot directly from Cloud Firestore.
+ */
+export async function fetchSavedReportByIdFromFirestore(docId) {
+  if (!isFirebaseConfigured || !db || !docId) {
+    return { project: null, error: 'Firestore is not configured.' };
+  }
+
+  try {
+    const snap = await getDoc(doc(db, REPORTS_COLLECTION, docId));
+    if (!snap.exists()) {
+      return { project: null, error: 'Report not found in Cloud Firestore.' };
+    }
+    const data = snap.data();
+    return { project: data.projectSnapshot || null, error: '' };
+  } catch (err) {
+    return {
+      project: null,
+      error: err?.message || 'Failed to read report from Cloud Firestore.',
+    };
+  }
+}
+
+/**
+ * Deletes a user-owned group and report document from Cloud Firestore.
  */
 export async function deleteSavedReportFromFirestore(docId, user) {
-  if (!isFirebaseConfigured || !docId || !user?.uid) return false;
+  if (!isFirebaseConfigured || !db || !docId || !user?.uid) {
+    return { deleted: false, error: 'Sign in and configure Firebase before deleting.' };
+  }
   try {
-    await deleteDoc(doc(db, REPORTS_COLLECTION, docId));
-    return true;
-  } catch {
-    return false;
+    await Promise.all([
+      deleteDoc(doc(db, REPORTS_COLLECTION, docId)),
+      deleteDoc(doc(db, GROUPS_COLLECTION, docId)),
+    ]);
+    return { deleted: true, error: '' };
+  } catch (err) {
+    return {
+      deleted: false,
+      error: err?.message || 'Failed to delete document from Cloud Firestore.',
+    };
   }
 }

@@ -4,7 +4,7 @@ A full-stack web application designed for university professors and software eng
 
 ## Features
 
-- **Project Setup Workspace**: Connect a GitHub repository URL, map student names to GitHub handles, upload or paste team chat logs (CSV/JSON) and document revision summaries, and test immediately with a one-click **Load Sample Project Data** button.
+- **Project Setup Workspace**: Connect a GitHub repository URL, map student names to GitHub handles, and upload or paste team chat logs (CSV/JSON) and document revision summaries for live analysis.
 - **Individual Contribution Scorecards**: Displays each student's **Weighted Contribution Index (0–100%)**, automated role classification (`Core Architect`, `Coordinator`, `Documentation Lead`, `Surface / Boilerplate Heavy`, `At-Risk / Low Activity`), and 4 pillar breakdowns (`Code Impact`, `PR Reviews`, `Documentation`, `Communication`).
 - **Dynamic Rubric Calibration**: Adjust grading weights live from the dashboard and recalculate student scores and badges immediately.
 - **Interactive Visualizations**:

@@ -92,14 +92,31 @@ function classifyRole(memberMetric, isTopDoc, isTopCode, isTopCoord) {
 }
 
 export function computeProjectScores({
-  members,
-  commits,
-  pullRequests,
-  chatMessages,
-  docRevisions,
+  members = [],
+  commits = [],
+  pullRequests = [],
+  chatMessages = [],
+  docRevisions = [],
   weights = DEFAULT_WEIGHTS,
 }) {
   const normalizedWeights = normalizeWeights(weights);
+  if (!Array.isArray(members) || members.length === 0) {
+    return {
+      weights: normalizedWeights,
+      teamSummary: {
+        memberCount: 0,
+        teamAvgIndex: 0,
+        totalCommits: commits.length,
+        meaningfulCommitRate: 0,
+        totalPullRequests: pullRequests.length,
+        totalChatMessages: chatMessages.length,
+        atRiskCount: 0,
+      },
+      members: [],
+      commitComparison: [],
+      weeklyHeatmap: [],
+    };
+  }
   const weightSum =
     normalizedWeights.codeImpact +
     normalizedWeights.prReviews +
@@ -225,13 +242,15 @@ export function computeProjectScores({
       communication: commNorm[idx],
     };
 
-    const weightedIndex = clampScore(
-      (breakdown.codeImpact * normalizedWeights.codeImpact +
-        breakdown.prReviews * normalizedWeights.prReviews +
-        breakdown.documentation * normalizedWeights.documentation +
-        breakdown.communication * normalizedWeights.communication) /
-        weightSum
-    );
+    const weightedIndex = weightSum > 0
+      ? clampScore(
+          (breakdown.codeImpact * normalizedWeights.codeImpact +
+            breakdown.prReviews * normalizedWeights.prReviews +
+            breakdown.documentation * normalizedWeights.documentation +
+            breakdown.communication * normalizedWeights.communication) /
+            weightSum
+        )
+      : 0;
 
     const draftMetric = {
       id: r.member.id,

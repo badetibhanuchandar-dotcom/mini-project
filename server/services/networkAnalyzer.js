@@ -69,8 +69,10 @@ export function buildPeerNetwork({ memberMetrics, pullRequests, chatMessages }) 
     };
   });
 
-  const maxPossibleEdges = (memberMetrics.length * (memberMetrics.length - 1)) / 2 || 1;
-  const density = Math.round((enrichedEdges.length / maxPossibleEdges) * 100);
+  const maxPossibleEdges =
+    memberMetrics.length >= 2 ? (memberMetrics.length * (memberMetrics.length - 1)) / 2 : 0;
+  const density =
+    maxPossibleEdges > 0 ? Math.round((enrichedEdges.length / maxPossibleEdges) * 100) : 0;
   const isolatedMembers = nodes.filter((n) => n.interactionWeight <= 2).map((n) => n.name);
   const topPair = enrichedEdges[0] || null;
   const totalInteractions = enrichedEdges.reduce((s, e) => s + e.prReviews + e.chatInteractions, 0);

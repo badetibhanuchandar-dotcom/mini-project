@@ -8,8 +8,6 @@ import {
   FileText,
   MessageSquare,
   Users,
-  Database,
-  ArrowRight,
   CheckCircle2,
   AlertCircle,
   KeyRound,
@@ -26,9 +24,14 @@ const EMPTY_MEMBER = () => ({
   email: '',
 });
 
-export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSample }) {
-  const [projectName, setProjectName] = useState('');
-  const [courseCode, setCourseCode] = useState('Software Engineering');
+export default function SetupPage({
+  userProfile,
+  isGithubLinked = false,
+  onOpenProfile,
+  onProjectAnalyzed,
+}) {
+  const [projectName, setProjectName] = useState(userProfile?.groupName || '');
+  const [courseCode, setCourseCode] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
   const [githubToken, setGithubToken] = useState('');
   const [showAdvancedRepo, setShowAdvancedRepo] = useState(false);
@@ -39,29 +42,8 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
   const [commitsText, setCommitsText] = useState('');
   const [showCommitsBox, setShowCommitsBox] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [prefilling, setPrefilling] = useState(false);
   const [error, setError] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
-
-  async function handlePrefillForm() {
-    setPrefilling(true);
-    setError('');
-    try {
-      const sample = await api.getSampleInput();
-      setProjectName(sample.projectName);
-      setCourseCode(sample.courseCode);
-      setRepoUrl(sample.repoUrl);
-      setDeadline(sample.deadline.slice(0, 16));
-      setMembers(sample.members);
-      setChatLogsText(sample.chatLogsText);
-      setDocRevisionsText(sample.docRevisionsText);
-      setUploadSuccess('Sample raw inputs loaded into the form for editing.');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setPrefilling(false);
-    }
-  }
 
   function handleFileUpload(e, setter, label) {
     const file = e.target.files?.[0];
@@ -94,7 +76,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
     );
 
     if (!repoUrl.trim() && !hasLogs) {
-      setError('Enter any GitHub Repository URL or paste chat/commit/document logs to analyze.');
+      setError('Enter a GitHub Repository URL or upload chat, commit, or document logs to analyze.');
       return;
     }
 
@@ -121,64 +103,19 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Hero Banner */}
+      {/* Workspace Header */}
       <div className="mb-8 overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/40 to-slate-50 p-6 shadow-sm sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-              <Sparkles className="h-3.5 w-3.5" />
-              Live Repository & Arbitrary Team Analyzer
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Analyze Any GitHub Repository, Team Roster, or Chat Export
-            </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-              Paste any public GitHub URL (or private repo with a token) to automatically discover real contributors, inspect commit diff quality, map PR code reviews, and combine team chat & doc revision logs into objective evaluations.
-            </p>
+        <div className="max-w-3xl">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+            <Sparkles className="h-3.5 w-3.5" />
+            Project Setup & Live Repository Analysis
           </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row lg:flex-col lg:items-stretch">
-            <button
-              type="button"
-              onClick={onLoadSample}
-              disabled={loadingSample}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50 disabled:opacity-60"
-            >
-              <Database className="h-3.5 w-3.5" />
-              {loadingSample ? 'Loading Demo...' : 'Load Sample Project Data (Demo)'}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={handlePrefillForm}
-              disabled={prefilling}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
-            >
-              {prefilling ? 'Filling...' : 'Prefill Sample Inputs in Form'}
-            </button>
-          </div>
-        </div>
-
-        {/* 3 Value Pillars */}
-        <div className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-200/70 pt-5 sm:grid-cols-3">
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-            <p className="text-xs text-slate-600">
-              <span className="font-semibold text-slate-800">Zero Predefined Users Required:</span> Leave team members blank to auto-discover contributors directly from GitHub commits, PRs, or chat senders.
-            </p>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-            <p className="text-xs text-slate-600">
-              <span className="font-semibold text-slate-800">Real Commit Diff Inspection:</span> Evaluates commit stats & changed files to separate logic commits from formatting or lockfile churn.
-            </p>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-            <p className="text-xs text-slate-600">
-              <span className="font-semibold text-slate-800">Editable Peer Reports:</span> Generates evidence-cited grading narratives ready for instructor review & export.
-            </p>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Connect Your GitHub Repository & Team Logs
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+            Enter a GitHub repository URL (with an optional access token for private repositories) and upload your team’s chat or document logs to compute real contribution metrics and save reports to Cloud Firestore.
+          </p>
         </div>
       </div>
 
@@ -199,7 +136,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
       {/* Workspace Setup Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Column: Repo + Optional Team Roster */}
+          {/* Left Column: Repo + Team Roster */}
           <div className="space-y-6 lg:col-span-6">
             {/* Project & Repo Card */}
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -212,10 +149,25 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                     1. GitHub Repository & Workspace
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Fetches live commits, diff stats, PRs, and code reviews from GitHub
+                    {repoUrl.trim()
+                      ? 'Repository URL ready to fetch commits and pull requests'
+                      : 'No repositories linked yet. Paste a repository URL below to start tracking.'}
                   </p>
                 </div>
               </div>
+
+              {!isGithubLinked && onOpenProfile && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+                  <span>GitHub account not connected yet. Link it in Profile to attribute your commits automatically.</span>
+                  <button
+                    type="button"
+                    onClick={onOpenProfile}
+                    className="shrink-0 font-semibold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+                  >
+                    Connect GitHub
+                  </button>
+                </div>
+              )}
 
               <div className="space-y-4">
                 <div>
@@ -240,7 +192,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                       type="text"
                       value={projectName}
                       onChange={(e) => setProjectName(e.target.value)}
-                      placeholder="Auto-filled from repo name"
+                      placeholder="Auto-filled from repository"
                       className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     />
                   </div>
@@ -252,7 +204,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                       type="text"
                       value={courseCode}
                       onChange={(e) => setCourseCode(e.target.value)}
-                      placeholder="Software Engineering"
+                      placeholder="e.g., Software Engineering"
                       className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     />
                   </div>
@@ -283,7 +235,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                           type="password"
                           value={githubToken}
                           onChange={(e) => setGithubToken(e.target.value)}
-                          placeholder="ghp_... (only needed for private repos or higher rate limits)"
+                          placeholder="Personal access token for private repos"
                           className="w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
                         />
                       </div>
@@ -304,7 +256,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
               </div>
             </section>
 
-            {/* Optional Team Roster Card */}
+            {/* Team Roster Card */}
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -316,27 +268,50 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                       2. Team Members <span className="text-xs font-normal text-slate-500">(Optional)</span>
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Leave empty to auto-discover real contributors from GitHub & chat logs
+                      Auto-discovered from GitHub & logs, or add members manually
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMembers((prev) => [...prev, EMPTY_MEMBER()])}
-                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add Member
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {userProfile?.fullName && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const myHandle =
+                          userProfile.github?.username || userProfile.githubUsername || '';
+                        setMembers((prev) => [
+                          ...prev,
+                          {
+                            id: `m-${Math.random().toString(36).slice(2, 7)}`,
+                            name: userProfile.fullName,
+                            handle: myHandle,
+                            email: userProfile.email || '',
+                          },
+                        ]);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                    >
+                      + Add My Profile
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMembers((prev) => [...prev, EMPTY_MEMBER()])}
+                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Member
+                  </button>
+                </div>
               </div>
 
               {members.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center text-xs text-slate-600">
                   <p className="font-medium text-slate-700">
-                    Auto-Discovery Mode Active
+                    No team members added yet.
                   </p>
                   <p className="mt-1 text-slate-500">
-                    Real contributors will be automatically detected from the GitHub repository, chat logs, and document revisions—or click <strong>Add Member</strong> to map specific student names and handles manually.
+                    Connect a GitHub repository to auto-discover contributors, or click <strong>Add Member</strong> to add teammates manually.
                   </p>
                 </div>
               ) : (
@@ -351,7 +326,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                           type="text"
                           value={member.name}
                           onChange={(e) => updateMember(index, 'name', e.target.value)}
-                          placeholder={`Name #${index + 1}`}
+                          placeholder={`Member Name #${index + 1}`}
                           className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
                         />
                       </div>
@@ -390,7 +365,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
             </section>
           </div>
 
-          {/* Right Column: Chat Logs + Doc Revisions + Optional Raw Commits */}
+          {/* Right Column: Chat Logs + Doc Revisions + Optional Offline Commits */}
           <div className="space-y-6 lg:col-span-6">
             {/* Chat Logs Card */}
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -401,10 +376,10 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                   </div>
                   <div>
                     <h2 className="text-base font-semibold text-slate-900">
-                      3. Team Chat Logs <span className="text-xs font-normal text-slate-500">(CSV / JSON / Text)</span>
+                      3. Team Chat Logs <span className="text-xs font-normal text-slate-500">(Optional CSV / JSON)</span>
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Optional Slack, Discord, or Teams logs for blocker-resolution & communication scoring
+                      Upload Slack, Discord, or Teams exports for blocker & communication analysis
                     </p>
                   </div>
                 </div>
@@ -424,7 +399,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                 rows={5}
                 value={chatLogsText}
                 onChange={(e) => setChatLogsText(e.target.value)}
-                placeholder={`timestamp,sender,reply_to,message\n2026-10-09T11:48:00Z,alice,bob,Resolved blocker: fixed CORS middleware`}
+                placeholder="Paste CSV (timestamp,sender,reply_to,message) or JSON chat export..."
                 className="w-full rounded-lg border border-slate-200 bg-slate-50/50 p-3 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </section>
@@ -441,7 +416,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                       4. Document Revision Summaries <span className="text-xs font-normal text-slate-500">(Optional)</span>
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Google Docs, Notion, or Markdown revision history
+                      Upload Google Docs, Notion, or Markdown revision summaries
                     </p>
                   </div>
                 </div>
@@ -463,7 +438,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                 rows={4}
                 value={docRevisionsText}
                 onChange={(e) => setDocRevisionsText(e.target.value)}
-                placeholder={`member,document,revisions,words_added,week,summary\nalice,docs/architecture.md,12,1100,2,Authored API contract & DB schema`}
+                placeholder="Paste CSV (member,document,revisions,words_added,week,summary) or JSON..."
                 className="w-full rounded-lg border border-slate-200 bg-slate-50/50 p-3 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </section>
@@ -506,7 +481,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
                     rows={4}
                     value={commitsText}
                     onChange={(e) => setCommitsText(e.target.value)}
-                    placeholder={`timestamp,author,message,additions,deletions,files_changed\n2026-10-12T14:20:00Z,alice,feat: auth middleware,140,12,3`}
+                    placeholder="Paste CSV (timestamp,author,message,additions,deletions,files_changed) or JSON..."
                     className="w-full rounded-lg border border-slate-200 bg-slate-50/50 p-2.5 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -518,7 +493,7 @@ export default function SetupPage({ onProjectAnalyzed, onLoadSample, loadingSamp
         {/* Submit Bar */}
         <div className="flex flex-col items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-6 py-4 shadow-sm sm:flex-row">
           <div className="text-xs text-slate-500">
-            Works live with any public GitHub repository (or private repo + token), or from uploaded CSV/JSON team logs—with zero hardcoded users.
+            All metrics, charts, and reports are computed solely from real GitHub repository data or your uploaded logs.
           </div>
           <button
             type="submit"

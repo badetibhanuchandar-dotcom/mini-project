@@ -21,7 +21,7 @@ export async function analyzeProjectPayload(input, existingReports = null) {
 
   let githubResult = null;
   let githubWarning = '';
-  let dataSourceMode = 'log-derived';
+  let dataSourceMode = 'logs-only';
 
   if (repoInfo.isValid && uploadedCommits.length === 0 && !input.skipGitHubFetch) {
     githubResult = await fetchGitHubRepoData(
@@ -32,10 +32,10 @@ export async function analyzeProjectPayload(input, existingReports = null) {
     if (githubResult.ok) {
       dataSourceMode = 'github-live';
     } else {
-      githubWarning = githubResult.error || 'Could not reach GitHub API; using chat/doc log signals.';
+      githubWarning = githubResult.error || 'Could not reach GitHub API.';
     }
   } else if (uploadedCommits.length > 0) {
-    dataSourceMode = input.isSampleInput ? 'sample-dataset' : 'uploaded-commits';
+    dataSourceMode = 'uploaded-commits';
   }
 
   const rawCommits = githubResult?.ok ? githubResult.commits : uploadedCommits;
@@ -69,10 +69,7 @@ export async function analyzeProjectPayload(input, existingReports = null) {
   const docRevisions = parseDocRevisions(input.docRevisionsText || input.docRevisions || '', members);
 
   const repoActivity = buildOrNormalizeRepoActivity({
-    repoInfo,
     members,
-    chatMessages,
-    docRevisions,
     rawCommits: rawCommits && rawCommits.length > 0 ? rawCommits : null,
     rawPullRequests,
     timeline,
@@ -101,10 +98,15 @@ export async function analyzeProjectPayload(input, existingReports = null) {
     chatMessages,
   });
 
+  const fallbackRepoName =
+    repoInfo.owner && repoInfo.repo
+      ? `${repoInfo.owner}/${repoInfo.repo}`
+      : repoInfo.repo || 'Untitled Project';
+
   const resolvedProjectName =
     input.projectName ||
     githubResult?.repoMeta?.fullName ||
-    `${repoInfo.owner}/${repoInfo.repo}`;
+    fallbackRepoName;
 
   const promptPayload = buildStructuredPrompt({
     projectName: resolvedProjectName,

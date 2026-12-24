@@ -39,6 +39,7 @@ const SEVERITY_CONFIG = {
 
 export default function AiInsightsFeed({ anomalies = [], promptPayload }) {
   const [showPrompt, setShowPrompt] = useState(false);
+  const safeAnomalies = Array.isArray(anomalies) ? anomalies : [];
 
   return (
     <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -100,7 +101,7 @@ export default function AiInsightsFeed({ anomalies = [], promptPayload }) {
       )}
 
       <div className="space-y-3 overflow-y-auto pr-0.5">
-        {anomalies.map((item) => {
+        {safeAnomalies.map((item) => {
           const cfg = SEVERITY_CONFIG[item.severity] || SEVERITY_CONFIG.info;
           const Icon = cfg.Icon;
           return (
@@ -133,9 +134,9 @@ export default function AiInsightsFeed({ anomalies = [], promptPayload }) {
           );
         })}
 
-        {anomalies.length === 0 && (
+        {safeAnomalies.length === 0 && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-            No significant anomalies detected—contributions appear balanced across the team.
+            No anomalies surfaced yet. Insights appear once repository commits, PR reviews, or chat logs are analyzed.
           </div>
         )}
       </div>

@@ -130,9 +130,9 @@ export async function fetchGitHubRepoData(owner, repo, token = '') {
     const timestamp = c.commit?.author?.date || c.commit?.committer?.date || new Date().toISOString();
 
     const files = detail?.files || [];
-    const additions = detail?.stats?.additions ?? (message.length * 2);
-    const deletions = detail?.stats?.deletions ?? Math.round(message.length * 0.4);
-    const filesChanged = files.length || 1;
+    const additions = detail?.stats?.additions ?? 0;
+    const deletions = detail?.stats?.deletions ?? 0;
+    const filesChanged = detail ? files.length : 0;
     const isTrivial = isTrivialCommitStats(message, files, additions, deletions);
 
     return {

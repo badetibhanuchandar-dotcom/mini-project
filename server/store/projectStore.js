@@ -48,7 +48,6 @@ class ProjectStore {
         memberCount: p.analytics?.teamSummary?.memberCount || 0,
         teamAvgIndex: p.analytics?.teamSummary?.teamAvgIndex || 0,
         atRiskCount: p.analytics?.teamSummary?.atRiskCount || 0,
-        isSample: Boolean(p.isSample),
         updatedAt: p.updatedAt,
       }));
   }

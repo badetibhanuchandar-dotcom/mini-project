@@ -25,7 +25,7 @@ function CustomTooltip({ active, payload }) {
             Meaningful Logic Commits
           </span>
           <strong className="text-slate-900">
-            {item.meaningfulCommits} ({item.meaningfulLines} lines)
+            {item.meaningfulCommits ?? 0} ({item.meaningfulLines ?? 0} lines)
           </strong>
         </div>
         <div className="flex items-center justify-between gap-4">
@@ -34,7 +34,7 @@ function CustomTooltip({ active, payload }) {
             Trivial / Formatting / Boilerplate
           </span>
           <strong className="text-slate-900">
-            {item.trivialCommits} ({item.trivialPct}%)
+            {item.trivialCommits ?? 0} ({item.trivialPct ?? 0}%)
           </strong>
         </div>
       </div>
@@ -42,7 +42,12 @@ function CustomTooltip({ active, payload }) {
   );
 }
 
-export default function CommitQualityChart({ data }) {
+export default function CommitQualityChart({ data = [] }) {
+  const safeData = Array.isArray(data) ? data : [];
+  const hasCommits = safeData.some(
+    (d) => Number(d.meaningfulCommits || 0) > 0 || Number(d.trivialCommits || 0) > 0
+  );
+
   return (
     <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-2">
@@ -59,9 +64,21 @@ export default function CommitQualityChart({ data }) {
         </div>
       </div>
 
-      <div className="h-72 w-full flex-1">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 10, right: 12, left: -12, bottom: 4 }}>
+      {!hasCommits ? (
+        <div className="flex h-72 flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-6 text-center">
+          <div>
+            <p className="text-sm font-semibold text-slate-700">
+              No repositories linked yet.
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              No contribution data yet. Connect your GitHub account or upload commit logs to visualize commit quality.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="h-72 w-full flex-1">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={safeData} margin={{ top: 10, right: 12, left: -12, bottom: 4 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
             <XAxis
               dataKey="name"
@@ -97,6 +114,7 @@ export default function CommitQualityChart({ data }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
+      )}
     </div>
   );
 }

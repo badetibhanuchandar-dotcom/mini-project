@@ -80,7 +80,9 @@ export function generateEvaluationReports({ memberMetrics, anomalies }) {
     }
     if (strengths.length === 0) {
       strengths.push(
-        `Submitted ${m.commitStats.totalCommits} repository commits and participated in ${m.weeksActive} active project week(s).`
+        m.commitStats.totalCommits === 0 && m.weeksActive === 0
+          ? 'No repository commits or weekly activity recorded yet.'
+          : `Submitted ${m.commitStats.totalCommits} repository commits and participated in ${m.weeksActive} active project week(s).`
       );
     }
 

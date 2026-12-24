@@ -21,8 +21,8 @@ export function parseGitHubUrl(rawUrl = '') {
     };
   }
   return {
-    owner: 'custom-org',
-    repo: trimmed || 'group-project',
+    owner: '',
+    repo: trimmed || '',
     normalizedUrl: trimmed || '',
     isValid: false,
   };
@@ -318,8 +318,8 @@ export function parseDocRevisions(rawInput, members) {
         normalizedRows.push({
           member: sender,
           document: `doc-section-${idx + 1}.md`,
-          revisions: revMatch ? Number(revMatch[1]) : 4,
-          words_added: wordMatch ? Number(wordMatch[1]) : Math.max(120, summary.length * 6),
+          revisions: revMatch ? Number(revMatch[1]) : 1,
+          words_added: wordMatch ? Number(wordMatch[1]) : 0,
           week: (idx % 8) + 1,
           summary,
         });
@@ -339,7 +339,7 @@ export function parseDocRevisions(rawInput, members) {
         memberHandle: member.handle,
         document: row.document || row.file || `docs/section-${idx + 1}.md`,
         revisions: Math.max(1, Number(row.revisions || row.edits || 1)),
-        wordsAdded: Math.max(10, Number(row.words_added || row.wordsAdded || row.words || 150)),
+        wordsAdded: Math.max(0, Number(row.words_added ?? row.wordsAdded ?? row.words ?? 0)),
         week: Math.max(1, Math.min(8, Number(row.week || ((idx % 8) + 1)))),
         summary: row.summary || row.note || 'Updated project documentation',
       };
@@ -356,153 +356,71 @@ export function parseRawCommitsText(rawInput) {
       author: r.author || r.handle || r.member,
       timestamp: r.timestamp || r.date || new Date().toISOString(),
       message: r.message || r.title || 'Commit update',
-      filesChanged: Number(r.filesChanged || r.files_changed || 2),
-      additions: Number(r.additions || r.added || 35),
-      deletions: Number(r.deletions || r.deleted || 8),
+      filesChanged: Number(r.filesChanged ?? r.files_changed ?? 0),
+      additions: Number(r.additions ?? r.added ?? 0),
+      deletions: Number(r.deletions ?? r.deleted ?? 0),
       isTrivial: typeof r.isTrivial === 'boolean' ? r.isTrivial : undefined,
       week: r.week ? Number(r.week) : undefined,
     }));
 }
 
-function hashSeed(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i += 1) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
-
 export function buildOrNormalizeRepoActivity({
-  repoInfo,
   members,
-  chatMessages,
-  docRevisions,
   rawCommits = null,
   rawPullRequests = null,
   timeline,
 }) {
-  if (Array.isArray(rawCommits) && rawCommits.length > 0) {
-    const normalizedCommits = rawCommits
-      .map((c, idx) => {
-        const m = matchMember(c.author || c.handle || c.member, members);
-        if (!m) return null;
-        const tsMs = Date.parse(c.timestamp);
-        const hoursBeforeDeadline = !Number.isNaN(tsMs)
-          ? (timeline.deadlineMs - tsMs) / 3600000
-          : 200;
-        const msg = String(c.message || '');
-        const isTrivial =
-          typeof c.isTrivial === 'boolean'
-            ? c.isTrivial
-            : TRIVIAL_COMMIT_REGEX.test(msg) ||
-              (Number(c.additions || 0) <= 10 && Number(c.deletions || 0) <= 10);
-        return {
-          id: c.id || `c-${idx + 1}`,
-          memberId: m.id,
-          author: m.handle,
-          week: c.week || computeWeekBucket(c.timestamp, timeline),
-          timestamp: c.timestamp,
-          hoursBeforeDeadline,
-          message: msg,
-          filesChanged: Number(c.filesChanged || 1),
-          additions: Number(c.additions || 20),
-          deletions: Number(c.deletions || 5),
-          isTrivial,
-        };
-      })
-      .filter(Boolean);
-
-    const normalizedPRs = (rawPullRequests || [])
-      .map((pr, idx) => {
-        const authorMember = matchMember(pr.author, members);
-        if (!authorMember) return null;
-        const reviewerIds = (pr.reviewers || [])
-          .map((r) => matchMember(r, members)?.id)
-          .filter(Boolean);
-        return {
-          id: pr.id || `pr-${idx + 1}`,
-          authorId: authorMember.id,
-          title: pr.title || `Pull Request #${idx + 1}`,
-          reviewerIds,
-          commentsCount: Number(pr.commentsCount || 2),
-          week: pr.week ? Number(pr.week) : computeWeekBucket(pr.timestamp, timeline),
-        };
-      })
-      .filter(Boolean);
-
-    return { commits: normalizedCommits, pullRequests: normalizedPRs, source: 'live-or-provided' };
+  if (!Array.isArray(rawCommits) || rawCommits.length === 0) {
+    return { commits: [], pullRequests: [], source: 'logs-only' };
   }
 
-  // Fallback synthesis only when neither live GitHub commits nor uploaded commits exist
-  const commits = [];
-  const pullRequests = [];
-
-  members.forEach((member, mIdx) => {
-    const seed = hashSeed(`${repoInfo.normalizedUrl}:${member.handle}:${member.name}`);
-    const memberChats = chatMessages.filter((c) => c.senderId === member.id);
-    const memberDocs = docRevisions.filter((d) => d.memberId === member.id);
-    const blockersResolved = memberChats.filter((c) => c.isBlockerResolution).length;
-    const activitySignal =
-      memberChats.length * 2 +
-      blockersResolved * 5 +
-      memberDocs.reduce((s, d) => s + d.revisions, 0);
-
-    const logicCount = Math.max(2, Math.min(12, 3 + Math.round(activitySignal / 3) + (seed % 4)));
-    const trivialCount = 2 + (seed % 4);
-
-    for (let i = 0; i < logicCount; i += 1) {
-      const week = ((i * 2 + (seed % 3)) % 8) + 1;
-      const hoursBeforeDeadline = (8 - week) * 168 + 36 + i * 7;
-      const ts = new Date(timeline.deadlineMs - hoursBeforeDeadline * 3600000).toISOString();
-      commits.push({
-        id: `log-c-${member.id}-l-${i}`,
-        memberId: member.id,
-        author: member.handle,
-        week,
-        timestamp: ts,
+  const normalizedCommits = rawCommits
+    .map((c, idx) => {
+      const m = matchMember(c.author || c.handle || c.member, members);
+      if (!m) return null;
+      const tsMs = Date.parse(c.timestamp);
+      const hoursBeforeDeadline = !Number.isNaN(tsMs)
+        ? (timeline.deadlineMs - tsMs) / 3600000
+        : 200;
+      const msg = String(c.message || '');
+      const isTrivial =
+        typeof c.isTrivial === 'boolean'
+          ? c.isTrivial
+          : TRIVIAL_COMMIT_REGEX.test(msg) ||
+            (Number(c.additions || 0) <= 10 && Number(c.deletions || 0) <= 10);
+      return {
+        id: c.id || `c-${idx + 1}`,
+        memberId: m.id,
+        author: m.handle,
+        week: c.week || computeWeekBucket(c.timestamp, timeline),
+        timestamp: c.timestamp,
         hoursBeforeDeadline,
-        message: `feat(${repoInfo.repo}): module contribution #${i + 1}`,
-        filesChanged: 2 + ((seed + i) % 3),
-        additions: 70 + ((seed + i * 29) % 160),
-        deletions: 10 + ((seed + i * 11) % 40),
-        isTrivial: false,
-      });
-    }
+        message: msg,
+        filesChanged: Number(c.filesChanged || 1),
+        additions: Number(c.additions || 0),
+        deletions: Number(c.deletions || 0),
+        isTrivial,
+      };
+    })
+    .filter(Boolean);
 
-    for (let j = 0; j < trivialCount; j += 1) {
-      const week = ((j * 3 + 1 + (seed % 2)) % 8) + 1;
-      const hoursBeforeDeadline = (8 - week) * 168 + 18 + j * 5;
-      const ts = new Date(timeline.deadlineMs - hoursBeforeDeadline * 3600000).toISOString();
-      commits.push({
-        id: `log-c-${member.id}-t-${j}`,
-        memberId: member.id,
-        author: member.handle,
-        week,
-        timestamp: ts,
-        hoursBeforeDeadline,
-        message: 'style: formatting and lint cleanup',
-        filesChanged: 1 + ((seed + j) % 4),
-        additions: 10 + (j % 18),
-        deletions: 8 + (j % 16),
-        isTrivial: true,
-      });
-    }
+  const normalizedPRs = (rawPullRequests || [])
+    .map((pr, idx) => {
+      const authorMember = matchMember(pr.author, members);
+      if (!authorMember) return null;
+      const reviewerIds = (pr.reviewers || [])
+        .map((r) => matchMember(r, members)?.id)
+        .filter(Boolean);
+      return {
+        id: pr.id || `pr-${idx + 1}`,
+        authorId: authorMember.id,
+        title: pr.title || `Pull Request #${idx + 1}`,
+        reviewerIds,
+        commentsCount: Number(pr.commentsCount || 0),
+        week: pr.week ? Number(pr.week) : computeWeekBucket(pr.timestamp, timeline),
+      };
+    })
+    .filter(Boolean);
 
-    const prTotal = Math.max(1, Math.round(logicCount / 3));
-    for (let p = 0; p < prTotal; p += 1) {
-      const otherMembers = members.filter((o) => o.id !== member.id);
-      const reviewers = otherMembers.length > 0 ? [otherMembers[(mIdx + p) % otherMembers.length].id] : [];
-      pullRequests.push({
-        id: `log-pr-${member.id}-${p}`,
-        authorId: member.id,
-        title: `${member.name.split(' ')[0]} PR #${p + 1}`,
-        reviewerIds: reviewers,
-        commentsCount: 2 + ((seed + p) % 3),
-        week: ((p * 2 + 1) % 8) + 1,
-      });
-    }
-  });
-
-  return { commits, pullRequests, source: 'log-derived' };
+  return { commits: normalizedCommits, pullRequests: normalizedPRs, source: 'live-or-provided' };
 }

@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   ExternalLink,
   Sliders,
-  Users,
   GitCommitHorizontal,
   GitPullRequest,
   AlertTriangle,
   Sparkles,
   RefreshCw,
   CheckCircle2,
+  FolderPlus,
+  Github,
+  History,
+  BarChart3,
 } from 'lucide-react';
 import ScorecardsGrid from './ScorecardsGrid';
 import CommitQualityChart from './CommitQualityChart';
@@ -17,10 +20,35 @@ import PeerNetworkPanel from './PeerNetworkPanel';
 import AiInsightsFeed from './AiInsightsFeed';
 import EvaluationReports from './EvaluationReports';
 
-export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUpdateWeights, onSaveReport }) {
-  const { analytics, reports } = project;
-  const { teamSummary, members, commitComparison, weeklyHeatmap, anomalies, peerNetwork, promptPayload, weights } =
-    analytics;
+const DEFAULT_WEIGHTS = {
+  codeImpact: 40,
+  prReviews: 25,
+  documentation: 15,
+  communication: 20,
+};
+
+export default function DashboardPage({
+  project,
+  firestoreSync,
+  isGithubLinked = false,
+  savedReportsCount = 0,
+  onOpenAuth,
+  onGoToSetup,
+  onGoToProfile,
+  onGoToReports,
+  onUpdateWeights,
+  onSaveReport,
+}) {
+  const analytics = project?.analytics || {};
+  const reports = Array.isArray(project?.reports) ? project.reports : [];
+  const teamSummary = analytics.teamSummary || {};
+  const members = Array.isArray(analytics.members) ? analytics.members : [];
+  const commitComparison = Array.isArray(analytics.commitComparison) ? analytics.commitComparison : [];
+  const weeklyHeatmap = Array.isArray(analytics.weeklyHeatmap) ? analytics.weeklyHeatmap : [];
+  const anomalies = Array.isArray(analytics.anomalies) ? analytics.anomalies : [];
+  const peerNetwork = analytics.peerNetwork || { nodes: [], edges: [], summary: {} };
+  const promptPayload = analytics.promptPayload || null;
+  const weights = analytics.weights || DEFAULT_WEIGHTS;
 
   const [selectedMemberId, setSelectedMemberId] = useState(members[0]?.id || null);
   const [showWeightPanel, setShowWeightPanel] = useState(false);
@@ -32,7 +60,57 @@ export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUp
     if (!members.some((m) => m.id === selectedMemberId)) {
       setSelectedMemberId(members[0]?.id || null);
     }
-  }, [project.id, weights, members]);
+  }, [project?.id, weights, members]);
+
+  if (!project) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <BarChart3 className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
+            No Contribution Data Yet
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-500">
+            No contribution data yet. Connect your GitHub account to start tracking, or link a repository in Project Setup.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {!isGithubLinked && onGoToProfile && (
+              <button
+                type="button"
+                onClick={onGoToProfile}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              >
+                <Github className="h-4 w-4" />
+                Connect GitHub Account
+              </button>
+            )}
+            {onGoToSetup && (
+              <button
+                type="button"
+                onClick={onGoToSetup}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              >
+                <FolderPlus className="h-4 w-4" />
+                Link Repository & Analyze
+              </button>
+            )}
+            {savedReportsCount > 0 && onGoToReports && (
+              <button
+                type="button"
+                onClick={onGoToReports}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                <History className="h-4 w-4 text-indigo-600" />
+                Open Saved Reports ({savedReportsCount})
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   function handleSelectScorecard(memberId) {
     setSelectedMemberId(memberId);
@@ -61,24 +139,20 @@ export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUp
               <span className="rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-100">
                 {project.courseCode}
               </span>
-              {project.dataSources?.githubLive && (
+              {project.dataSources?.githubLive ? (
                 <span className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                  Live GitHub API • {project.dataSources.commitsAnalyzed} commits • {project.dataSources.prsAnalyzed} PRs
+                  Live GitHub API • {project.dataSources.commitsAnalyzed ?? 0} commits • {project.dataSources.prsAnalyzed ?? 0} PRs
                 </span>
-              )}
-              {project.isSample && (
-                <span className="rounded-md bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                  Demo Sample Dataset
-                </span>
-              )}
-              {!project.isSample && !project.dataSources?.githubLive && (
+              ) : (
                 <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 border border-slate-200">
                   {project.dataSources?.mode === 'uploaded-commits' ? 'Uploaded Commit Logs' : 'Log-Derived Analysis'}
                 </span>
               )}
-              <span className="text-xs text-slate-400">
-                Analyzed {new Date(project.updatedAt).toLocaleString()}
-              </span>
+              {project.updatedAt && (
+                <span className="text-xs text-slate-400">
+                  Analyzed {new Date(project.updatedAt).toLocaleString()}
+                </span>
+              )}
               {firestoreSync?.status === 'saved' && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                   <CheckCircle2 className="h-3 w-3" />
@@ -204,10 +278,10 @@ export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUp
               <Sparkles className="h-4 w-4 text-indigo-600" />
             </div>
             <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
-              {teamSummary.teamAvgIndex}%
+              {Number.isFinite(teamSummary.teamAvgIndex) ? `${teamSummary.teamAvgIndex}%` : '0%'}
             </div>
             <div className="mt-0.5 text-[11px] text-slate-500">
-              Across {teamSummary.memberCount} evaluated students
+              Across {teamSummary.memberCount ?? members.length} evaluated members
             </div>
           </div>
 
@@ -217,10 +291,10 @@ export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUp
               <GitCommitHorizontal className="h-4 w-4 text-indigo-600" />
             </div>
             <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
-              {teamSummary.meaningfulCommitRate}%
+              {Number.isFinite(teamSummary.meaningfulCommitRate) ? `${teamSummary.meaningfulCommitRate}%` : '0%'}
             </div>
             <div className="mt-0.5 text-[11px] text-slate-500">
-              {teamSummary.totalCommits} total commits inspected
+              {teamSummary.totalCommits ?? 0} total commits inspected
             </div>
           </div>
 
@@ -230,10 +304,10 @@ export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUp
               <GitPullRequest className="h-4 w-4 text-emerald-600" />
             </div>
             <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
-              {teamSummary.totalPullRequests} PRs
+              {teamSummary.totalPullRequests ?? 0} PRs
             </div>
             <div className="mt-0.5 text-[11px] text-slate-500">
-              {teamSummary.totalChatMessages} team chat logs analyzed
+              {teamSummary.totalChatMessages ?? 0} team chat logs analyzed
             </div>
           </div>
 
@@ -242,16 +316,16 @@ export default function DashboardPage({ project, firestoreSync, onOpenAuth, onUp
               <span>At-Risk Flags</span>
               <AlertTriangle
                 className={`h-4 w-4 ${
-                  teamSummary.atRiskCount > 0 ? 'text-rose-600' : 'text-emerald-600'
+                  (teamSummary.atRiskCount ?? 0) > 0 ? 'text-rose-600' : 'text-emerald-600'
                 }`}
               />
             </div>
             <div
               className={`mt-1.5 text-2xl font-extrabold ${
-                teamSummary.atRiskCount > 0 ? 'text-rose-600' : 'text-slate-900'
+                (teamSummary.atRiskCount ?? 0) > 0 ? 'text-rose-600' : 'text-slate-900'
               }`}
             >
-              {teamSummary.atRiskCount}
+              {teamSummary.atRiskCount ?? 0}
             </div>
             <div className="mt-0.5 text-[11px] text-slate-500">
               {anomalies.length} behavioral anomalies surfaced

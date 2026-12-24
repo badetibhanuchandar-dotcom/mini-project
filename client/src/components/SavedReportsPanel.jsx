@@ -12,12 +12,15 @@ import {
   CheckCircle2,
   LogIn,
   Lock,
+  Loader2,
 } from 'lucide-react';
 
 export default function SavedReportsPanel({
   user,
   savedReports = [],
   loading,
+  deletingDocId,
+  openingDocId,
   error,
   activeProjectId,
   onOpenAuth,
@@ -33,10 +36,10 @@ export default function SavedReportsPanel({
             <Lock className="h-6 w-6" />
           </div>
           <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
-            Sign In to View Your Saved Reports
+            Sign In to View Your Saved Groups & Reports
           </h1>
           <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">
-            Saved Reports in Firestore are scoped to your Firebase account so only you can access and manage your evaluation history across devices.
+            Saved groups, member scores, and evaluation reports in Cloud Firestore are scoped to your Firebase account so only you can access them across sessions.
           </p>
           <button
             type="button"
@@ -61,10 +64,10 @@ export default function SavedReportsPanel({
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                Saved Reports (Firestore History)
+                Saved Groups & Reports (Cloud Firestore)
               </h1>
               <p className="text-xs text-slate-500">
-                Scoped to <span className="font-semibold text-slate-700">{user.email || user.displayName}</span> in Firestore collection <code className="font-mono text-indigo-600">reports</code>
+                Synced for <span className="font-semibold text-slate-700">{user.email || user.displayName}</span> across <code className="font-mono text-indigo-600">groups</code> & <code className="font-mono text-indigo-600">reports</code>
               </p>
             </div>
           </div>
@@ -77,34 +80,43 @@ export default function SavedReportsPanel({
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
         >
           <RefreshCw className={`h-3.5 w-3.5 text-indigo-600 ${loading ? 'animate-spin' : ''}`} />
-          {loading ? 'Refreshing...' : 'Refresh from Firestore'}
+          {loading ? 'Loading from Firestore...' : 'Refresh from Firestore'}
         </button>
       </div>
 
       {error && (
-        <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <div>
-            <div className="font-semibold">Firestore Sync Notice</div>
+            <div className="font-semibold">Cloud Firestore Error</div>
             <p className="mt-0.5">{error}</p>
           </div>
         </div>
       )}
 
-      {savedReports.length === 0 && !loading ? (
+      {loading && savedReports.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+          <p className="mt-3 text-sm font-medium text-slate-700">
+            Loading saved groups and contribution reports from Cloud Firestore...
+          </p>
+        </div>
+      ) : savedReports.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm">
           <Sparkles className="mx-auto h-8 w-8 text-indigo-400" />
           <h2 className="mt-3 text-base font-semibold text-slate-900">
-            No Saved Reports Yet
+            No Saved Groups or Reports Yet
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-            Run an analysis from a GitHub Repository URL, uploaded logs, or the Sample Project Data button—each completed analysis is automatically saved under your account here.
+            Run an analysis from a GitHub repository URL or uploaded team logs—every group, member list, and contribution score is saved automatically to Cloud Firestore.
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {savedReports.map((item) => {
             const isActive = item.projectId === activeProjectId;
+            const isDeleting = deletingDocId === item.docId;
+            const isOpening = openingDocId === item.docId;
             return (
               <div
                 key={item.docId}
@@ -118,18 +130,15 @@ export default function SavedReportsPanel({
                       <span className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
                         {item.courseCode || 'Group Project'}
                       </span>
-                      {item.isSample && (
-                        <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                          Demo Sample
+                      {item.updatedAt && !Number.isNaN(Date.parse(item.updatedAt)) && (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                          <Clock className="h-3 w-3" />
+                          {new Date(item.updatedAt).toLocaleString()}
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                        <Clock className="h-3 w-3" />
-                        {new Date(item.updatedAt).toLocaleString()}
-                      </span>
                       <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
                         <CheckCircle2 className="h-3 w-3" />
-                        Saved to Firestore
+                        Saved in Firestore
                       </span>
                     </div>
 
@@ -151,28 +160,41 @@ export default function SavedReportsPanel({
 
                     {/* Member Scores Chips */}
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {(item.memberScores || []).map((m) => (
-                        <div
-                          key={m.id || m.handle}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs"
-                        >
-                          <span className="font-semibold text-slate-800">{m.name}</span>
-                          <span className="font-mono text-[11px] text-slate-400">
-                            @{m.handle}
-                          </span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
-                              m.weightedIndex >= 75
-                                ? 'bg-indigo-100 text-indigo-700'
-                                : m.weightedIndex >= 45
-                                ? 'bg-slate-200 text-slate-800'
-                                : 'bg-rose-100 text-rose-700'
-                            }`}
-                          >
-                            {m.weightedIndex}%
-                          </span>
-                        </div>
-                      ))}
+                      {(item.memberScores || []).length === 0 ? (
+                        <span className="text-xs text-slate-400">
+                          No team members added yet.
+                        </span>
+                      ) : (
+                        (item.memberScores || []).map((m) => {
+                          const score = Number.isFinite(Number(m.weightedIndex))
+                            ? Number(m.weightedIndex)
+                            : 0;
+                          return (
+                            <div
+                              key={m.id || m.handle || m.name}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs"
+                            >
+                              <span className="font-semibold text-slate-800">{m.name || 'Unnamed Member'}</span>
+                              {m.handle && (
+                                <span className="font-mono text-[11px] text-slate-400">
+                                  @{m.handle}
+                                </span>
+                              )}
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                                  score >= 75
+                                    ? 'bg-indigo-100 text-indigo-700'
+                                    : score >= 45
+                                    ? 'bg-slate-200 text-slate-800'
+                                    : 'bg-rose-100 text-rose-700'
+                                }`}
+                              >
+                                {score}%
+                              </span>
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
 
@@ -191,19 +213,34 @@ export default function SavedReportsPanel({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
+                        disabled={isDeleting || isOpening}
                         onClick={() => onDeleteReport(item.docId)}
-                        title="Delete from Firestore"
-                        className="rounded-lg border border-slate-200 p-2 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                        title="Delete from Cloud Firestore"
+                        className="rounded-lg border border-slate-200 p-2 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        {isDeleting ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-rose-600" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
                       </button>
                       <button
                         type="button"
+                        disabled={isOpening || isDeleting}
                         onClick={() => onOpenReport(item)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
                       >
-                        Open Report
-                        <ArrowRight className="h-3.5 w-3.5" />
+                        {isOpening ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Loading...
+                          </>
+                        ) : (
+                          <>
+                            Open Report
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>

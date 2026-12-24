@@ -1,6 +1,5 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
-import { SAMPLE_PROJECT_INPUT } from '../services/sampleData.js';
 import { analyzeProjectPayload } from '../services/projectAnalyzer.js';
 import { projectStore } from '../store/projectStore.js';
 
@@ -8,41 +7,6 @@ const router = express.Router();
 
 router.get('/', (_req, res) => {
   res.json({ projects: projectStore.listSummaries() });
-});
-
-router.get('/sample-input', (_req, res) => {
-  res.json({
-    projectName: SAMPLE_PROJECT_INPUT.projectName,
-    courseCode: SAMPLE_PROJECT_INPUT.courseCode,
-    repoUrl: SAMPLE_PROJECT_INPUT.repoUrl,
-    deadline: SAMPLE_PROJECT_INPUT.deadline,
-    members: SAMPLE_PROJECT_INPUT.members,
-    chatLogsText: SAMPLE_PROJECT_INPUT.chatLogsText,
-    docRevisionsText: SAMPLE_PROJECT_INPUT.docRevisionsText,
-  });
-});
-
-router.post('/sample', async (_req, res) => {
-  try {
-    const sampleId = 'sample-cs401-smartcampus';
-    const analyzed = await analyzeProjectPayload({
-      ...SAMPLE_PROJECT_INPUT,
-      isSampleInput: true,
-      skipGitHubFetch: true,
-    });
-    const now = new Date().toISOString();
-    const project = {
-      id: sampleId,
-      isSample: true,
-      createdAt: projectStore.getById(sampleId)?.createdAt || now,
-      updatedAt: now,
-      ...analyzed,
-    };
-    projectStore.save(project);
-    return res.status(201).json({ project });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
 });
 
 router.post('/analyze', async (req, res) => {
@@ -90,7 +54,6 @@ router.post('/analyze', async (req, res) => {
     const now = new Date().toISOString();
     const project = {
       id: `proj-${randomUUID().slice(0, 8)}`,
-      isSample: false,
       createdAt: now,
       updatedAt: now,
       ...analyzed,
@@ -123,7 +86,6 @@ router.patch('/:id/weights', async (req, res) => {
       {
         ...project.rawInput,
         skipGitHubFetch: true,
-        isSampleInput: project.isSample,
         weights,
       },
       project.reports

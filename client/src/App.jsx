@@ -1,33 +1,49 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth } from './firebase';
+import { Loader2, GraduationCap } from 'lucide-react';
+import { isFirebaseConfigured } from './firebase';
 import { api } from './api/client';
+import {
+  subscribeToAuth,
+  signOutUser,
+  isGitHubProviderLinked,
+} from './services/auth';
+import {
+  getUserProfile,
+  saveGithubConnectionToProfile,
+  isProfileComplete,
+} from './services/profile';
 import {
   saveAnalysisReportToFirestore,
   fetchSavedReportsFromFirestore,
+  fetchSavedReportByIdFromFirestore,
   deleteSavedReportFromFirestore,
 } from './services/firestoreReports';
 import Navbar from './components/Navbar';
 import SetupPage from './components/SetupPage';
 import DashboardPage from './components/DashboardPage';
 import SavedReportsPanel from './components/SavedReportsPanel';
+import ProfileSetup from './components/ProfileSetup';
+import AuthScreen from './components/AuthScreen';
 import AuthModal from './components/AuthModal';
 
 export default function App() {
   const [view, setView] = useState('setup');
-  const [projects, setProjects] = useState([]);
   const [activeProject, setActiveProject] = useState(null);
-  const [loadingSample, setLoadingSample] = useState(false);
   const [globalError, setGlobalError] = useState('');
 
-  // Firebase Auth state
+  // Firebase Auth & Onboarding Profile state
   const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [userProfile, setUserProfile] = useState(null);
+  const [profileChecking, setProfileChecking] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const activeProjectRef = useRef(null);
 
-  // Firestore Saved Reports state
+  // Cloud Firestore Groups & Reports state
   const [savedReports, setSavedReports] = useState([]);
   const [loadingReports, setLoadingReports] = useState(false);
+  const [deletingDocId, setDeletingDocId] = useState(null);
+  const [openingDocId, setOpeningDocId] = useState(null);
   const [reportsError, setReportsError] = useState('');
   const [firestoreSync, setFirestoreSync] = useState({ status: 'idle', message: '' });
 
@@ -35,26 +51,19 @@ export default function App() {
     activeProjectRef.current = activeProject;
   }, [activeProject]);
 
-  async function refreshProjectList() {
-    try {
-      const { projects: list } = await api.listProjects();
-      setProjects(list || []);
-    } catch {
-      // Backend might still be starting on initial render
-    }
-  }
-
   async function refreshSavedReports(targetUser = user) {
-    if (!targetUser) {
+    if (!isFirebaseConfigured || !targetUser) {
       setSavedReports([]);
-      setReportsError('');
       return;
     }
     setLoadingReports(true);
+    setReportsError('');
     try {
       const { reports, error } = await fetchSavedReportsFromFirestore(targetUser);
       setSavedReports(reports || []);
       setReportsError(error || '');
+    } catch (err) {
+      setReportsError(err?.message || 'Failed to load groups and reports from Cloud Firestore.');
     } finally {
       setLoadingReports(false);
     }
@@ -62,10 +71,17 @@ export default function App() {
 
   async function persistToFirestore(project, targetUser = user) {
     if (!project) return;
+    if (!isFirebaseConfigured) {
+      setFirestoreSync({
+        status: 'error',
+        message: 'Firebase env vars missing. Set VITE_FIREBASE_* variables.',
+      });
+      return;
+    }
     if (!targetUser) {
       setFirestoreSync({
         status: 'auth-required',
-        message: 'Sign in to save this report to Firestore.',
+        message: 'Sign in to save this group & report to Cloud Firestore.',
       });
       return;
     }
@@ -77,135 +93,205 @@ export default function App() {
     } else {
       setFirestoreSync({
         status: 'error',
-        message: result.reason || 'Could not sync report to Firestore.',
+        message: result.reason || 'Could not sync data to Cloud Firestore.',
       });
     }
   }
 
-  useEffect(() => {
-    refreshProjectList();
+  async function loadUserProfileAndReports(signedInUser) {
+    setProfileChecking(true);
+    try {
+      const [{ profile, error }] = await Promise.all([
+        getUserProfile(signedInUser.uid),
+        refreshSavedReports(signedInUser),
+      ]);
+      if (error) {
+        setGlobalError(error);
+      }
+      setUserProfile(profile);
+    } finally {
+      setProfileChecking(false);
+    }
+  }
 
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+  useEffect(() => {
+    const unsubscribe = subscribeToAuth(async (nextUser) => {
       setUser(nextUser || null);
+      setAuthChecking(false);
+
       if (nextUser) {
-        await refreshSavedReports(nextUser);
+        await loadUserProfileAndReports(nextUser);
         if (activeProjectRef.current) {
           await persistToFirestore(activeProjectRef.current, nextUser);
         }
       } else {
+        setUserProfile(null);
         setSavedReports([]);
         setReportsError('');
-        if (activeProjectRef.current) {
-          setFirestoreSync({
-            status: 'auth-required',
-            message: 'Sign in to save this report to Firestore.',
-          });
-        } else {
-          setFirestoreSync({ status: 'idle', message: '' });
-        }
+        setActiveProject(null);
+        setView('setup');
+        setFirestoreSync({ status: 'idle', message: '' });
       }
     });
 
     return () => unsubscribe();
   }, []);
 
+  async function handleAuthSuccess({ user: signedInUser, provider, githubInfo }) {
+    if (provider === 'github.com' && githubInfo?.username && signedInUser) {
+      const { profile } = await saveGithubConnectionToProfile(signedInUser, githubInfo);
+      if (profile) setUserProfile(profile);
+    }
+  }
+
   async function handleSignOut() {
     setGlobalError('');
     try {
-      await signOut(auth);
+      await signOutUser();
+      setUserProfile(null);
       setSavedReports([]);
-      setFirestoreSync({ status: 'auth-required', message: '' });
+      setActiveProject(null);
+      setView('setup');
     } catch (err) {
-      setGlobalError(err.message || 'Sign out failed.');
+      setGlobalError(err?.message || 'Sign out failed.');
     }
   }
 
-  async function handleLoadSample() {
-    setLoadingSample(true);
-    setGlobalError('');
-    try {
-      const { project } = await api.loadSampleProject();
-      setActiveProject(project);
-      setView('dashboard');
-      await refreshProjectList();
-      await persistToFirestore(project);
-    } catch (err) {
-      setGlobalError(err.message);
-    } finally {
-      setLoadingSample(false);
+  function handleProfileSaved(savedProfile, options = {}) {
+    setUserProfile(savedProfile);
+    if (!options.stayOnPage) {
+      setView('setup');
     }
   }
 
-  async function handleSelectProject(id) {
+  async function handleSelectProject(projectId) {
     setGlobalError('');
-    try {
-      const { project } = await api.getProject(id);
-      setActiveProject(project);
-      setView('dashboard');
-    } catch (err) {
-      setGlobalError(err.message);
+    const matched = savedReports.find((r) => r.projectId === projectId);
+    if (matched) {
+      await handleOpenSavedReport(matched);
     }
   }
 
   async function handleProjectAnalyzed(project) {
     setActiveProject(project);
     setView('dashboard');
-    await refreshProjectList();
     await persistToFirestore(project);
   }
 
   async function handleUpdateWeights(id, weights) {
-    const { project } = await api.updateWeights(id, weights);
-    setActiveProject(project);
-    await refreshProjectList();
-    await persistToFirestore(project);
+    setGlobalError('');
+    try {
+      const { project } = await api.updateWeights(id, weights, activeProject);
+      setActiveProject(project);
+      await persistToFirestore(project);
+    } catch (err) {
+      setGlobalError(err.message || 'Could not recalculate rubric weights.');
+    }
   }
 
   async function handleSaveReport(memberId, reportPatch) {
     if (!activeProject) return;
-    const { project } = await api.updateReport(activeProject.id, memberId, reportPatch);
-    setActiveProject(project);
-    await persistToFirestore(project);
+    setGlobalError('');
+    try {
+      const { project } = await api.updateReport(
+        activeProject.id,
+        memberId,
+        reportPatch,
+        activeProject
+      );
+      setActiveProject(project);
+      await persistToFirestore(project);
+    } catch (err) {
+      setGlobalError(err.message || 'Could not save report edits.');
+    }
   }
 
   async function handleOpenSavedReport(item) {
     setGlobalError('');
+    setReportsError('');
     if (item.projectSnapshot) {
       setActiveProject(item.projectSnapshot);
       setFirestoreSync({ status: 'saved', message: '' });
       setView('dashboard');
       return;
     }
+
+    setOpeningDocId(item.docId);
     try {
-      const { project } = await api.getProject(item.projectId);
-      setActiveProject(project);
-      setView('dashboard');
-    } catch (err) {
-      setGlobalError(err.message || 'Could not open saved report.');
+      const { project, error } = await fetchSavedReportByIdFromFirestore(item.docId);
+      if (project) {
+        setActiveProject(project);
+        setFirestoreSync({ status: 'saved', message: '' });
+        setView('dashboard');
+      } else {
+        setReportsError(error || 'Could not open saved report from Cloud Firestore.');
+      }
+    } finally {
+      setOpeningDocId(null);
     }
   }
 
   async function handleDeleteSavedReport(docId) {
-    const ok = await deleteSavedReportFromFirestore(docId, user);
-    if (ok) {
-      setSavedReports((prev) => prev.filter((r) => r.docId !== docId));
+    setDeletingDocId(docId);
+    setReportsError('');
+    try {
+      const { deleted, error } = await deleteSavedReportFromFirestore(docId, user);
+      if (deleted) {
+        setSavedReports((prev) => prev.filter((r) => r.docId !== docId));
+      } else if (error) {
+        setReportsError(error);
+      }
+    } finally {
+      setDeletingDocId(null);
     }
   }
+
+  // 1. Auth session check loader
+  if (authChecking) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 text-white">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600/20 text-indigo-400 ring-1 ring-indigo-500/30">
+          <GraduationCap className="h-6 w-6" />
+        </div>
+        <div className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-300">
+          <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+          Initializing ContribAI session...
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Start interface with Sign-In screen when no user is signed in
+  if (!user) {
+    return <AuthScreen onSuccess={handleAuthSuccess} />;
+  }
+
+  // 3. Profile lookup loader right after sign-in
+  if (profileChecking) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 text-slate-700">
+        <Loader2 className="h-7 w-7 animate-spin text-indigo-600" />
+        <p className="mt-3 text-sm font-medium">Loading your profile from Cloud Firestore...</p>
+      </div>
+    );
+  }
+
+  const onboardingRequired = !isProfileComplete(userProfile);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Navbar
-        view={view}
+        view={onboardingRequired ? 'profile' : view}
         setView={setView}
-        projects={projects}
+        projects={savedReports}
         activeProject={activeProject}
         savedReportsCount={savedReports.length}
         user={user}
+        userProfile={userProfile}
+        onboardingRequired={onboardingRequired}
         onOpenAuth={() => setAuthModalOpen(true)}
         onSignOut={handleSignOut}
         onSelectProject={handleSelectProject}
-        onLoadSample={handleLoadSample}
-        loadingSample={loadingSample}
       />
 
       {globalError && (
@@ -217,11 +303,27 @@ export default function App() {
       )}
 
       <main className="pb-16">
-        {view === 'reports' ? (
+        {onboardingRequired ? (
+          <ProfileSetup
+            user={user}
+            profile={userProfile}
+            mode="onboarding"
+            onProfileSaved={handleProfileSaved}
+          />
+        ) : view === 'profile' ? (
+          <ProfileSetup
+            user={user}
+            profile={userProfile}
+            mode="settings"
+            onProfileSaved={handleProfileSaved}
+          />
+        ) : view === 'reports' ? (
           <SavedReportsPanel
             user={user}
             savedReports={savedReports}
             loading={loadingReports}
+            deletingDocId={deletingDocId}
+            openingDocId={openingDocId}
             error={reportsError}
             activeProjectId={activeProject?.id}
             onOpenAuth={() => setAuthModalOpen(true)}
@@ -229,17 +331,23 @@ export default function App() {
             onRefresh={() => refreshSavedReports(user)}
             onDeleteReport={handleDeleteSavedReport}
           />
-        ) : view === 'setup' || !activeProject ? (
+        ) : view === 'setup' ? (
           <SetupPage
+            userProfile={userProfile}
+            isGithubLinked={isGitHubProviderLinked(user) || Boolean(userProfile?.github?.username)}
+            onOpenProfile={() => setView('profile')}
             onProjectAnalyzed={handleProjectAnalyzed}
-            onLoadSample={handleLoadSample}
-            loadingSample={loadingSample}
           />
         ) : (
           <DashboardPage
             project={activeProject}
             firestoreSync={firestoreSync}
+            isGithubLinked={isGitHubProviderLinked(user) || Boolean(userProfile?.github?.username)}
+            savedReportsCount={savedReports.length}
             onOpenAuth={() => setAuthModalOpen(true)}
+            onGoToSetup={() => setView('setup')}
+            onGoToProfile={() => setView('profile')}
+            onGoToReports={() => setView('reports')}
             onUpdateWeights={handleUpdateWeights}
             onSaveReport={handleSaveReport}
           />
@@ -249,6 +357,7 @@ export default function App() {
       <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
+        onSuccess={handleAuthSuccess}
       />
     </div>
   );
